@@ -4159,3 +4159,84 @@ scratchpad; they show members' posts and names):
 restored, the search index rebuilt (`reconcile_search` clean) and Redis
 rebuilt (`rebuild_redis --check`: matches). The two probe sessions were
 deleted from the cache and the database.
+
+## Step 14 task 02 — the forum tables fit tablet widths — DONE 2026-11-28, unstaged for review
+
+Task file: `.agents/tasks/2026-10-10-v3-forums-and-js/step14/task-02-forum-tables.code-task.md`.
+Branch `tablet-widths`.
+
+**What changed.**
+
+- `forums/index.html`, `forum_index.html`, `topic_list.html`,
+  `mod_forum.html`: the extra columns (Replies, Author, Views; the index's
+  Topics and Posts) are `show-for-large`, not `show-for-medium`. From 640 to
+  1023 a topic table shows Topics and Last Post, `mod_forum` its checkboxes,
+  Topics and Last Post. Phones are unchanged.
+- The Author cell gets a class, `forum-table-author`, and
+  `_sg101.scss` gives it `overflow-wrap: anywhere` from 1024 to 1199 only
+  (`breakpoint(large only)`). The rebuilt `main.min.css` comes with it.
+
+**Two departures from the task file, each measured and Brian's call
+(2026-11-28):**
+
+1. **The phone wrap rule was not extended to tablets.** T1 as chosen in task
+   01 had it, but with the columns hidden it does nothing: the mutation
+   removing it survived, and on dev's real tables (the index, Gear, Surf
+   Music, active, unanswered) overflow measured 0 at 640, 768, 1023, 1024
+   and 1280 with and without it. Brian: drop it. The phone rule and its
+   comment are as before.
+2. **1024 to 1099 with two long names.** The test's worst case, a topic
+   whose author and last poster both have 30-character names, overflowed
+   at 1024, where every column shows again: 39-41 px on a topic list, 7-9
+   on `mod_forum`, 0 from 1100. Task 01's real data had none. Measured by
+   injected CSS in a throwaway test, names split as counted by
+   `getClientRects`:
+
+   | At 1024 and up | Overflow 1024-1099 | Names split, 1024 to 1440 |
+   |---|---|---|
+   | nothing | 39 / 7 px | none |
+   | the phone rule at every width | 0 | 3 of 6, even at 1440 |
+   | `anywhere` on the Author cell | 0 | 1 of 6, even at 1440 |
+
+   Brian chose the Author cell, at large only (1024-1199). At 1024 the
+   30-character author name breaks into three lines; at 1200 and 1280 it
+   is on one. In the dev data 157 of 15,302 members have names of 20
+   characters or more; they started 556 of 35,831 topics.
+
+**Tests.** `forums/tests/test_browser.py`, `TabletTablesBrowserTestCase`,
+4 tests. The data: a topic started by `KawangaNuts99999_OzziLopez_999` with
+the last reply from `michelschmittventuresguitarari`, and a one-post topic
+for the unanswered list; logged in as a superuser.
+
+- `test_no_forum_table_scrolls_a_tablet_sideways`: the index, a forum, the
+  unanswered list and `mod_forum` at 640, 768, 1023 and 1024: no sideways
+  scroll.
+- `test_the_counts_and_author_show_from_1024`: a forum's visible headings
+  at 360, 640, 1023 (Topics, Last Post) and 1024 (all five).
+- `test_the_index_shows_its_counts_from_1024`: 1023 and 1024.
+- `test_a_long_author_name_breaks_only_just_past_1024`: the 30-character
+  name on more than one line at 1024, on one at 1200 and 1280.
+
+Written first, they failed as expected: 16 failures, overflow of up to 329
+px at 640, 233 at 768 and 41-42 at 1023 and 1024, and five columns at 640
+and 1023.
+
+**Mutations**, each restored byte-identical (checked by `shasum`):
+
+| Mutation | Caught by |
+|---|---|
+| M1 the topic tables' columns back to `show-for-medium` | no-scroll (640), headings (640, 1023) |
+| M2 the index's back to `show-for-medium` | index headings (1023) |
+| M3 the phone rule kept phone-only (before it was dropped) | **survived**, which led to dropping it |
+| M4 the Author cell's `overflow-wrap` removed | no-scroll (1024 × 3), long name (1024) |
+| M5 the Author rule at `large up` | long name (1200, 1280) |
+
+**A first mutation run was invalid and redone:** its backup step copied
+nothing (zsh didn't split an unquoted file list), so the five mutations
+stacked, and one `sed` also changed `table.sg101-stack`'s
+`breakpoint(medium down)`. The working tree was rebuilt and checked line by
+line against `git diff`, and the battery rerun from a bash script whose
+restore is checked by `shasum`. The table above is from that rerun.
+
+`forums`: 327 tests, OK, before the mutation runs. **The full suite under
+the deprecation gate, once, after: 1776 tests, OK.**
