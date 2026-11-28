@@ -19,8 +19,8 @@ to the page it was taken on.
       <tr>
          <th class="forum-table-check"><input type="checkbox" data-check-all aria-label="Select all" /></th>
          <th>Topics</th>
-         <th class="text-center show-for-medium">Replies</th>
-         <th class="text-center show-for-medium">Author</th>
+         <th class="text-center show-for-large">Replies</th>
+         <th class="text-center show-for-large">Author</th>
          <th class="text-center">Last Post</th>
       </tr>
    </thead>
@@ -34,8 +34,8 @@ to the page it was taken on.
                <a href="{{ topic.get_absolute_url }}">{{ topic.name }}</a>
             </h5>
          </td>
-         <td class="text-center show-for-medium">{{ topic.reply_count }}</td>
-         <td class="text-center show-for-medium">{% profile_link topic.user.username %}</td>
+         <td class="text-center show-for-large">{{ topic.reply_count }}</td>
+         <td class="text-center show-for-large forum-table-author">{% profile_link topic.user.username %}</td>
          <td class="text-center">
             {% last_post_info topic.last_post %}
          </td>

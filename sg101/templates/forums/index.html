@@ -22,8 +22,8 @@
       <thead>
          <tr>
             <th>Forum</th>
-            <th class="text-center show-for-medium">Topics</th>
-            <th class="text-center show-for-medium">Posts</th>
+            <th class="text-center show-for-large">Topics</th>
+            <th class="text-center show-for-large">Posts</th>
             <th class="text-center">Last Post</th>
          </tr>
       </thead>
@@ -41,8 +41,8 @@
                   </h4>
                   <p>{{ forum.description }}</p>
                </td>
-               <td class="text-center show-for-medium">{{ forum.topic_count }}</td>
-               <td class="text-center show-for-medium">{{ forum.post_count }}</td>
+               <td class="text-center show-for-large">{{ forum.topic_count }}</td>
+               <td class="text-center show-for-large">{{ forum.post_count }}</td>
                <td class="text-center">{% last_post_info forum.last_post %}</td>
             </tr>
          {% endfor %}

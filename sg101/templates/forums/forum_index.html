@@ -28,9 +28,9 @@
    <thead>
       <tr>
          <th>Topics</th>
-         <th class="text-center show-for-medium">Replies</th>
-         <th class="text-center show-for-medium">Author</th>
-         <th class="text-center show-for-medium">Views</th>
+         <th class="text-center show-for-large">Replies</th>
+         <th class="text-center show-for-large">Author</th>
+         <th class="text-center show-for-large">Views</th>
          <th class="text-center">Last Post</th>
       </tr>
    </thead>
@@ -46,9 +46,9 @@
                {% topic_page_range topic %}
             {% endif %}
          </td>
-         <td class="text-center show-for-medium">{{ topic.reply_count }}</td>
-         <td class="text-center show-for-medium">{% profile_link topic.user.username %}</td>
-         <td class="text-center show-for-medium">{{ topic.view_count }}</td>
+         <td class="text-center show-for-large">{{ topic.reply_count }}</td>
+         <td class="text-center show-for-large forum-table-author">{% profile_link topic.user.username %}</td>
+         <td class="text-center show-for-large">{{ topic.view_count }}</td>
          <td class="text-center">
             {% last_post_info topic.last_post %}
          </td>

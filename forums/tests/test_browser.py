@@ -1297,3 +1297,85 @@ class PostFormDensityBrowserTestCase(BrowserTestCase):
     def test_other_fieldsets_keep_foundations_padding(self):
         self.page.goto(self.live_server_url + reverse('search'))
         self.assertEqual(self.style('fieldset.fieldset', 'padding'), '20px')
+
+
+class TabletTablesBrowserTestCase(BrowserTestCase):
+    """At tablet widths the sidebar sits beside the content and leaves a forum
+    table about 450 px, too little for its count and author columns. Those
+    show from 1024 px; phones and tablets get the topic and its last post."""
+    fixtures = ['forums.json']
+
+    # Registration allows usernames of up to 30 characters, and a name is one
+    # word that won't break: the widest a member can make a column.
+    AUTHOR = 'KawangaNuts99999_OzziLopez_999'
+    REPLIER = 'michelschmittventuresguitarari'
+
+    def setUp(self):
+        super().setUp()
+        cache.clear()
+        self.forum = Forum.objects.get(slug='shallow-end')
+        author = User.objects.create_user(self.AUTHOR, '', 'pw')
+        replier = User.objects.create_user(self.REPLIER, '', 'pw')
+        replied = make_topic(self.forum, author, name='Which amp for a wet reverb sound')
+        add_post(replied, author)
+        add_post(replied, replier)
+        # A topic with one post, for the unanswered list.
+        add_post(make_topic(self.forum, author, name='Anyone near Fresno'), author)
+        self.login(User.objects.create_superuser('admin', 'a@example.com', 'pw'))
+        self.urls = [
+            reverse('forums-index'),
+            reverse('forums-forum_index', kwargs={'slug': self.forum.slug}),
+            reverse('forums-unanswered_topics'),
+            reverse('forums-mod_forum', kwargs={'slug': self.forum.slug}),
+        ]
+
+    def open(self, width, url):
+        self.page.set_viewport_size({'width': width, 'height': 900})
+        self.page.goto(self.live_server_url + url)
+
+    def overflow(self):
+        return self.page.evaluate(
+            'document.documentElement.scrollWidth - document.documentElement.clientWidth')
+
+    def headings(self):
+        """The forum table's column headings that are showing."""
+        return self.page.locator('table.forum-table').first.evaluate(
+            '''t => Array.from(t.querySelectorAll('thead th'))
+                .filter((th) => th.getBoundingClientRect().width > 0)
+                .map((th) => th.textContent.trim())''')
+
+    def test_no_forum_table_scrolls_a_tablet_sideways(self):
+        for width in (640, 768, 1023, 1024):
+            for url in self.urls:
+                with self.subTest(width=width, url=url):
+                    self.open(width, url)
+                    self.assertEqual(self.overflow(), 0)
+
+    def test_the_counts_and_author_show_from_1024(self):
+        expected = {
+            360: ['Topics', 'Last Post'],
+            640: ['Topics', 'Last Post'],
+            1023: ['Topics', 'Last Post'],
+            1024: ['Topics', 'Replies', 'Author', 'Views', 'Last Post'],
+        }
+        url = reverse('forums-forum_index', kwargs={'slug': self.forum.slug})
+        for width, headings in expected.items():
+            with self.subTest(width=width):
+                self.open(width, url)
+                self.assertEqual(self.headings(), headings)
+
+    def test_the_index_shows_its_counts_from_1024(self):
+        for width, headings in ((1023, ['Forum', 'Last Post']),
+                                (1024, ['Forum', 'Topics', 'Posts', 'Last Post'])):
+            with self.subTest(width=width):
+                self.open(width, reverse('forums-index'))
+                self.assertEqual(self.headings(), headings)
+
+    def test_a_long_author_name_breaks_only_just_past_1024(self):
+        url = reverse('forums-forum_index', kwargs={'slug': self.forum.slug})
+        name = 'table.forum-table .forum-table-author a'
+        for width, breaks in ((1024, True), (1200, False), (1280, False)):
+            with self.subTest(width=width):
+                self.open(width, url)
+                lines = self.page.locator(name).first.evaluate('a => a.getClientRects().length')
+                self.assertEqual(lines > 1, breaks)

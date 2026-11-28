@@ -500,6 +500,16 @@ table.forum-table {
    }
 }
 
+// Just past the large breakpoint every column shows in little more room than
+// a tablet's, and an author and a last poster with long names side by side
+// can widen the table past the screen. The author's name may break there;
+// wider screens have room, where breaking would split names that fit.
+table.forum-table .forum-table-author {
+   @include breakpoint(large only) {
+      overflow-wrap: anywhere;
+   }
+}
+
 // A column of checkboxes is as narrow as its boxes, even beside the phone
 // rule's fixed last column.
 table.forum-table .forum-table-check {
