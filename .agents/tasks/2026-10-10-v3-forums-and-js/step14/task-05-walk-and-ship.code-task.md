@@ -29,15 +29,17 @@ probe hygiene applies as in task 01:
 - the sidebar's fragment caches deleted before the walk (their keys don't
   change when the code does; step 12 task 04)
 
-Anything task 01 left for Brian to decide (folded in or filed) is checked
-against what he chose.
+Task 01's phone-only finds were filed (#51, the PM view; #52, the podcast
+player) and stay as they are: 360 is compared with the before, not
+required to be 0. The probe and its logs are in task 01's session
+scratchpad; if that is gone, rebuild it from `STATUS.md`'s page list.
 
 **Shipping.**
 
 - Run the full suite once, under the deprecation gate (`AGENTS.md`).
 - Tick step 14 in `implementation/plan.md` and record it in `STATUS.md`,
-  carrying forward what is still open: #41, #42, #43, #50, step 15, and
-  anything filed in task 01.
+  carrying forward what is still open: #41, #42, #43, #50, #51, #52 and
+  step 15.
 - Push the branch and check CI. Watch it in a separate Bash call run in the
   background, using the full SHA. Only `conclusion=success` is a pass.
 - Merge `main` into the branch if it has moved. Fast-forward `main` to the
@@ -65,8 +67,7 @@ The branch is `tablet-widths`.
 1. A walk of every page from task 01 at 640, 768, 1023, 1024, 360 and 1280,
    recording horizontal scroll, page errors, table columns and toolbar
    buttons and lines.
-2. No horizontal scroll from 640 to 1024 on any walked page, apart from
-   anything Brian chose to file rather than fix.
+2. No horizontal scroll from 640 to 1024 on any walked page.
 3. 360 and 1280 match task 01's before measurements.
 4. The dev database left as found.
 5. The full suite passes under the deprecation gate. Step 14 is ticked and
@@ -74,7 +75,7 @@ The branch is `tablet-widths`.
 6. Brian deploys, and `STATUS.md` records the deploy and his live check.
 
 ## Dependencies
-- Tasks 02 and 03.
+- Tasks 02, 03 and 04.
 - The dev stack running.
 
 ## Implementation Approach

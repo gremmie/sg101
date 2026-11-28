@@ -1,9 +1,10 @@
 # Task: The forum tables fit tablet widths
 
 ## Description
-Build the table remedy Brian chose in task 01, so that no forum table scrolls
-the page sideways from 640 to 1023 px, while phones and desktop widths keep
-today's layout. Include the topic page if task 01 found it overflowing.
+Build the table remedy Brian chose in task 01 (T1: the extra columns shown
+from large), so that no forum table scrolls the page sideways from 640 to
+1023 px, while phones and desktop widths keep today's layout. Task 01 found
+that the topic page's overflow is the reply box toolbar's alone (task 03).
 
 ## Background
 **The tables.** Four templates hold the `table.forum-table` with extra
@@ -27,10 +28,17 @@ columns shown `show-for-medium`:
 
 Whatever changes, the comments must still describe the code.
 
-**Which remedy** is task 01's choice, recorded in `STATUS.md` ("Step 14 task
-01"). Read it, and its measurements, before starting. If the choice moves
-columns from medium to large, the classes change in the templates (Foundation
-6's `show-for-large`), not by overriding `show-for-medium` in Sass.
+**The remedy, chosen in task 01 (Brian, 2026-11-28): T1.** Every extra
+column is shown from large (1024) instead of medium: Replies, Author and Views,
+and the index's Topics and Posts. Change the classes in the templates
+(Foundation 6's `show-for-large`), not by overriding `show-for-medium` in Sass.
+The phone rule (`overflow-wrap: anywhere`, last column 10 rem) extends up to
+large (`breakpoint(medium down)`). Measured with injected CSS: overflow 0 at
+640, 768, 1023 and 1024 on every table page, and 360 and 1280 unchanged.
+Rejected: T2, every column kept with the wrap rule (26 px over at 640), and
+T3, Author kept (fits, but splits names mid-word at 640). The 1024 overflow
+step 6 found is gone, measured 0 on 2026-11-28, so the 10 rem Author column
+isn't needed. `STATUS.md` ("Step 14 task 01") has the measurements.
 
 **Tests** go in `forums/tests/test_browser.py`. Use the `boxes()` helper and
 measure on a fresh load per width. `ForumDensityBrowserTestCase` and
@@ -61,12 +69,13 @@ computed values in it, so run `forums` before committing.
 2. At 1024, the same holds, including two long names side by side.
 3. At 360 and 1280 the tables are as today: the same columns, and the phone
    rule's wrapping only on phones.
-4. The topic page fits at the four widths, if task 01 found it overflowing.
+4. From 640 to 1023 the topic tables show Topics and Last Post, and
+   `mod_forum` shows its checkboxes, Topics and Last Post.
 5. The Sass and the rebuilt `main.min.css` are changed together. The
    comments describe the code and say nothing of step numbers.
 
 ## Dependencies
-- Task 01: Brian's choice of remedy, recorded in `STATUS.md`.
+- Task 01: Brian's choice of remedy (T1), recorded in `STATUS.md`.
 - The `tablet-widths` branch.
 
 ## Implementation Approach

@@ -1,7 +1,8 @@
 # Task: The post box toolbar fits tablet widths
 
 ## Description
-Build the toolbar remedy Brian chose in task 01, so that no page with a post
+Build the toolbar remedy Brian chose in task 01 (B3: the toolbar wraps onto a
+second row), so that no page with a post
 box scrolls sideways from 640 to 1023 px, while the phone toolbar and the
 desktop toolbar stay as they are today.
 
@@ -29,10 +30,24 @@ and `view_message.html`, `bio/edit_profile.html`, `gcalendar/event.html`,
 not by position. Check that nothing depends on the buttons being on one line
 (the smiley picker's position, for example).
 
-**Which remedy** is task 01's choice, recorded in `STATUS.md` ("Step 14 task
-01"), with its measurements. If more buttons become hidden until large, use
-Foundation 6's visibility classes in the template (`show-for-large`), and
-check what the phone keeps.
+**The remedy, chosen in task 01 (Brian, 2026-11-28): B3, a toolbar that
+wraps.** Every button is kept, and the menu wraps onto a second row when it
+doesn't fit. Prototyped by injected CSS at every width:
+`.v3-editor .menu { display: flex; flex-wrap: wrap }` and
+`.v3-editor .menu > li { display: block }`. Measured: 0 overflow on every post
+box page at 640, 768, 1023 and 1024, and 360 and 1280 unchanged (one row).
+The forum box takes two rows from 640 to 1024. News submit takes two rows at
+640 and 768, and one at 1023. Rejected: B1, the phone's seven buttons until
+large, and B2, the tighter padding up to large (53 px over on forum pages).
+
+**A check for Brian:** at 1024 the forum box's 14 buttons need 714 px and
+have 712, so its last button wraps alone onto a second row, where today the
+page fits on one. Show him. If he wants one row there, measure a slightly
+smaller side padding from medium up rather than guessing it.
+
+**Two leftovers aren't the toolbar's:** downloads add's 83 px at 640 is the
+downloads nav menu (task 04), and the PM view's 28 px at 640 is `table.pm`
+(#51, phones).
 
 **Tests.** `forums.tests.test_browser.TopicPageTestCase.test_the_reply_box_fits_a_phone`
 covers 360 and must still pass. `core/tests/templatetags/test_core_tags.py`
@@ -60,14 +75,15 @@ in `sg101/` and commit it with the Sass.
 2. Every other post box page fits at those widths too (checked in the task 04
    walk, not necessarily each by a test).
 3. At 360 the toolbar shows the same seven buttons on one line as today. At
-   1280 all buttons show as today.
+   1280 all buttons show on one line as today. From 640 to 1023 all buttons
+   show, on as many rows as they need.
 4. Every button still opens its modal or applies its markup at a tablet
    width.
 5. The Sass and the rebuilt `main.min.css` are changed together. The
    comments describe the code.
 
 ## Dependencies
-- Task 01: Brian's choice of remedy, recorded in `STATUS.md`.
+- Task 01: Brian's choice of remedy (B3), recorded in `STATUS.md`.
 - The `tablet-widths` branch. Task 02 is not needed first.
 
 ## Implementation Approach

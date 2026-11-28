@@ -4062,3 +4062,100 @@ complete.**
 **Still open, carried forward:** #41 (`flag_icon`); #42; #43; #50 (a long
 link in a news story scrolls narrow phones sideways); steps 14 (tablet
 widths) and 15 (phone header).
+
+## Step 14 task 01 — tablet widths measured, remedies chosen — DONE 2026-11-28, unstaged for review
+
+Task file: `.agents/tasks/2026-10-10-v3-forums-and-js/step14/task-01-measure-tablet-widths.code-task.md`.
+Branch `tablet-widths`, on `b5161d6f`. No code changed.
+
+**The probe**: headless Chromium in the `web` container against the dev
+server, the debug toolbar off, every non-GET request aborted by a context
+route, each width a fresh load with every box measured in one `evaluate`.
+Sessions for member `dp` (pk 32) and moderator `CaptainSpringfield` (pk 12,
+moderates Gear) made directly through `AUTHENTICATION_BACKENDS[0]` and
+deleted after. Snapshot first: `sg101-20261128-151140-before-step14-measure.dump`.
+Widths 360, 640, 768, 1023, 1024 and 1280. Overflow is
+`scrollWidth - clientWidth` on the document; its cause is the outermost
+element whose box passes the viewport, or, where no box does, the text node
+that does.
+
+**The pages** (task 05 re-walks the same list):
+
+- anonymous, 53: the home page, about, colophon, both policies, store,
+  login, register, password reset, username query, band map, calendar,
+  contact, contests and one contest, donations, the forums index, Gear,
+  Surf Music, topics 41534 and 24295, active topics, unanswered, links (index,
+  a category, a link, new, popular), news (date, archive, categories, a
+  category, story 1845, tags), podcast and episode 15, polls and poll 20,
+  photo of the day. Twelve more send anonymous visitors to the login page and
+  were measured as the member instead.
+- member, 30 + 15: those twelve (the five downloads pages, posts for a user,
+  members, two profiles, one for the 30-character
+  `KawangaNuts99999_OzziLopez_999`, search, a gallery, `markdown_help`), plus
+  a user photo, contests and podcast; and the home page, forums index, Gear,
+  topic 41534, unread, favorites, subscriptions, my posts, new topic, new
+  post, edit post, poll 20, story 1845, news submit, downloads add, calendar
+  add and change, links add, band map add, the five message pages and a
+  message, profile (me, edit, elsewhere, avatar), password change, photo
+  upload.
+- moderator, 10: the home page, Gear, topic 41534, `mod_forum` for Gear,
+  split, move, post IP, stranger, spammer, edit post.
+
+642 loads, all V3, no page errors. **`/core/markdown_help/` isn't a page:**
+it renders `core/markdown_help.html` without `v3/base.html`, for the old
+comment dialog (`core/comment_dialogs.html`). Left out.
+
+**Nothing overflows at 1023 or 1024 any more.** Step 6's 21 px at 1024
+(Gear, two long names side by side) measures 0, so the 10 rem Author column
+proposed for it isn't needed. All the overflow is at 640 and 768:
+
+| Cause | Pages | 640 | 768 |
+|---|---|---|---|
+| Forum tables | Gear, active topics (277); unanswered (219); Surf Music (210); `mod_forum` (237); the index (33 anonymous, 16 member) | up to 277 | up to 181 |
+| Post box toolbar: 14 buttons, 714 px (forum posting); 13, 661 px (elsewhere) | topic reply box, new topic, new post, edit post (277); news submit, calendar add, PM compose, profile edit (211); downloads add, PM view (238) | 211-277 | 115-181 |
+| Downloads nav menu, 531 px | every downloads page | 83 | 0 |
+| Links nav menu | links pages (18 anonymous, 4 items); links add (94 member, 5 items) | 18-94 | 0 |
+| An `h2` with one long unbroken word | a profile for a 30-character username (196); post IP (55) | 55-196 | 0-100 |
+
+Unread, favorites, subscriptions and my posts don't overflow at any width.
+The topic page's overflow is all from the reply box: with the toolbar
+remedy injected it is 0.
+
+**Candidates, by injected CSS** (no file changed), measured at all six
+widths. Each left 360 and 1280 identical to before (overflow, visible
+columns, toolbar buttons and rows):
+
+| | Tables, worst at 640 | |
+|---|---|---|
+| T1 | 0 everywhere | the extra columns hidden until large; the phone rule up to large |
+| T2 | 26 px (Gear, Surf Music, active, unanswered) | every column kept; the phone rule up to large |
+| T3 | 0 everywhere | Author kept, Replies and Views hidden; names split mid-word at 640 |
+
+| | Toolbar, worst at 640 | |
+|---|---|---|
+| B1 | 0 (toolbar's part) | the seven formatting buttons hidden until large |
+| B2 | 53 px (forum posting) | the phone's 0.5 rem side padding up to large; 490 px |
+| B3 | 0 (toolbar's part) | the menu a wrapping flex row at every width |
+
+With B1 or B3, downloads add keeps 83 px (its nav menu) and the PM view 28
+(`table.pm`). B3's rows: the forum box 2 from 640 to 1024 and 1 at 1280;
+news submit 2 at 640 and 768, 1 from 1023. **At 1024 the forum box's 14
+buttons need 714 px and get 712**, so the last wraps alone, where before the
+page fit on one row. Task 03 shows Brian.
+
+**Brian's choices, 2026-11-28, from screenshots** (57, in the session
+scratchpad; they show members' posts and names):
+
+- **Tables: T1.** Task 02.
+- **Toolbar: B3.** Task 03.
+- **The nav menus and long titles: folded into step 14,** as a new task 04
+  (`task-04-nav-menus-and-titles`); the walk and ship became task 05.
+- **Phone-only finds: filed.** #51, the private message view (`table.pm`,
+  143 px at 360); #52, the podcast episode player (jPlayer's 420 px
+  container, 70 px at 360). Also seen at 360, already known: #50 (home and
+  news, 34 px) and the moderator's header (63 px, step 15).
+
+**What the probe left in the dev database: nothing.** The snapshot was
+restored, the search index rebuilt (`reconcile_search` clean) and Redis
+rebuilt (`rebuild_redis --check`: matches). The two probe sessions were
+deleted from the cache and the database.
