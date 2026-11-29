@@ -4240,3 +4240,93 @@ restore is checked by `shasum`. The table above is from that rerun.
 
 `forums`: 327 tests, OK, before the mutation runs. **The full suite under
 the deprecation gate, once, after: 1776 tests, OK.**
+
+## Step 14 task 03 — the post box toolbar fits tablet widths — DONE 2026-11-28, unstaged for review
+
+Task file: `.agents/tasks/2026-10-10-v3-forums-and-js/step14/task-03-post-box-toolbar.code-task.md`.
+Branch `tablet-widths`.
+
+**What changed.** `_sg101.scss`:
+
+- `.v3-editor .menu` is a wrapping flex row (`display: flex; flex-wrap:
+  wrap`), at every width. Foundation's menu laid its items out as table
+  cells, which never wrap, and a fieldset never shrinks below its contents,
+  so the toolbar widened the page.
+- The buttons' side padding is 0.625rem from medium up (Foundation's 1rem
+  before); phones keep their 0.5rem.
+
+The rebuilt `main.min.css` comes with it. No template changed: every button
+still shows from medium up, and phones keep their seven.
+
+**Measured on dev, wrapping alone, before the padding change** (member `dp`, session made through
+`AUTHENTICATION_BACKENDS[0]` and deleted after, POSTs aborted):
+
+| Width | Forum reply box (14 buttons, 714 px) | News submit (13, 661 px) |
+|---|---|---|
+| 640 | 2 rows, room 424 | 2 rows, room 450 |
+| 1023 | 2 rows, room 711 | 1 row, room 737 |
+| 1024 | 2 rows, room 712 | 1 row |
+| 1050 and up | 1 row | 1 row |
+
+Overflow 0 at every width. At 1280 the toolbar is one row, 844 px, as
+before (screenshot checked).
+
+**The padding, Brian's call (2026-11-28).** With wrapping alone, the forum
+box's Help button sat on a row of its own from 1023 to about 1030 (714 px
+wanted, 711-712 given). A 0.9375rem padding to fix just that was measured
+and declined. Brian then asked whether the buttons were too far apart: at
+1rem each icon (about 21 px) sat 32 px from the next, and the row read as
+separate links rather than one toolbar. Measured on the forum reply box by
+injected CSS, from medium up:
+
+| Side padding | Toolbar | Button | 640 | 1024 | 1280 |
+|---|---|---|---|---|---|
+| 1rem (before) | 714 px | 46 x 43 | 2 rows | 2 rows (Help alone) | 1 row |
+| 0.75rem | 602 px | 38 x 43 | 2 rows | 1 row | 1 row |
+| 0.625rem | 546 px | 34 x 43 | 2 rows | 1 row | 1 row |
+
+**Brian chose 0.625rem**, the phone's button width at every width. It also
+ends the lone Help button at 1024. **Grouping the buttons** (formatting,
+inserting, tools) is filed as #53.
+
+**Phones keep 0.5rem, measured:** at 320 the forum box's seven buttons
+need 254 px of 274 at 0.5rem and wrap to two rows at 0.625rem (282). News
+submit's six fit either way. A 6 px sideways scroll at 320 for a logged-in
+member, on both pages and either padding, is the header's Logout item
+(right edge 326 px): plan step 15.
+
+**Tests.**
+
+- `forums` `TopicPageTestCase.test_the_reply_box_fits_a_tablet`: 640, 768,
+  1023, 1024, no sideways scroll.
+- `TopicPageTestCase.test_the_toolbar_wraps_only_where_it_must`: 7 buttons
+  on 1 row at 320, all 14 on more than one row at 640, 14 on 1 row at 1024
+  and at 1280.
+- `TopicPageTestCase.test_a_wrapped_toolbar_still_works`: at 640, Bold
+  wraps the selection and Help, on the second row, opens its modal. It
+  passed before the change too: it guards that wrapping doesn't break the
+  buttons, which an overflowing toolbar didn't either.
+- `news` `SubmitPostBoxTestCase.test_the_post_box_fits_a_tablet`: 640, 768,
+  1023.
+
+Written first, the three others failed: 277 and 181 px at 640 and 768 on
+the reply box, 211 and 115 on news submit, one row at 640.
+
+**Mutations**, from a bash script whose restore is checked by `shasum`,
+each restored byte-identical:
+
+| Mutation | Caught by |
+|---|---|
+| N1 the flex rule removed | both fit tests (640, 768), wraps-only-where |
+| N2 `flex-wrap` removed | both fit tests (640, 768), wraps-only-where |
+| N3 `> li { display: block }` removed | **survived**: a flex container makes its children blocks itself, so the rule was dropped |
+| N4 the phone padding removed (before the 0.625rem change) | wraps-only-where (360 wraps to 2 rows) |
+| P1 the 0.625rem padding removed | wraps-only-where (1024 back to 2 rows) |
+| N4b the phone padding removed (after it) | **survived** with the phone check at 360, where 0.625rem fits; caught once the check moved to 320 |
+
+N2's first run didn't mutate (its anchor text occurs twice, and the
+script's guard refused it); it was rerun with a unique anchor, as was N1
+after N3's rule went.
+
+**The full suite under the deprecation gate, once, after the padding change:
+1780 tests, OK.**
