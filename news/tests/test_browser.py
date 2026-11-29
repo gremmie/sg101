@@ -45,6 +45,15 @@ class SubmitPostBoxTestCase(BrowserTestCase):
         self.textarea.evaluate('(t, [i, j]) => { t.focus(); t.setSelectionRange(i, j); }',
                                [start, end])
 
+    def test_the_post_box_fits_a_tablet(self):
+        for width in (640, 768, 1023):
+            with self.subTest(width=width):
+                self.page.set_viewport_size({'width': width, 'height': 800})
+                self.page.reload()
+                expect(self.textarea).to_be_visible()
+                self.assertLessEqual(self.page.evaluate(
+                    'document.documentElement.scrollWidth - window.innerWidth'), 0)
+
     def test_upload_button_opens_the_upload_modal(self):
         # Foundation opens every Reveal modal; if its init fails, the page
         # still renders and the modal never appears.

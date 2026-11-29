@@ -756,9 +756,23 @@ iframe[src*="vimeo"] {
    }
 }
 
-// The post box toolbar. Foundation's menu doesn't wrap, and on a phone its
-// buttons' default side padding left no room for a seventh button.
+// The post box toolbar. Foundation's menu lays its items out as table cells,
+// which never wrap, and a fieldset is never narrower than its contents, so a
+// toolbar too wide for its box widened the whole page. As a flex row it wraps
+// onto a second row where it must: from medium up every button shows, in as
+// little as 450 px beside the sidebar.
+.v3-editor .menu {
+   display: flex;
+   flex-wrap: wrap;
+}
+
+// Foundation's 1rem side padding spread the buttons out until they read as
+// separate links rather than one toolbar. On a phone it left no room for a
+// seventh button, so phones get less still.
 .v3-editor .menu > li > a {
+   padding-left: 0.625rem;
+   padding-right: 0.625rem;
+
    @include breakpoint(small only) {
       padding-left: 0.5rem;
       padding-right: 0.5rem;

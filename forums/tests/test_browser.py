@@ -71,6 +71,50 @@ class TopicPageTestCase(BrowserTestCase):
         expect(self.page.locator('.v3-editor')).to_be_visible()
         self.assertLessEqual(self.horizontal_scroll(), 0)
 
+    def test_the_reply_box_fits_a_tablet(self):
+        # The sidebar beside the content leaves the box about 450 px at 640,
+        # and the whole toolbar shows from there.
+        for width in (640, 768, 1023, 1024):
+            with self.subTest(width=width):
+                self.page.set_viewport_size({'width': width, 'height': 800})
+                self.page.reload()
+                expect(self.page.locator('.v3-editor')).to_be_visible()
+                self.assertLessEqual(self.horizontal_scroll(), 0)
+
+    def toolbar(self, width):
+        """How many of the toolbar's buttons show at width, and on how many rows."""
+        self.page.set_viewport_size({'width': width, 'height': 800})
+        self.page.reload()
+        return self.page.locator('.v3-editor .menu').evaluate('''m => {
+            const shown = Array.from(m.querySelectorAll(':scope > li > a'))
+                .map((a) => a.getBoundingClientRect())
+                .filter((r) => r.width > 0);
+            return [shown.length, new Set(shown.map((r) => Math.round(r.top))).size];
+        }''')
+
+    def test_the_toolbar_wraps_only_where_it_must(self):
+        # Phones show the seven buttons they always have, on one row even on
+        # the narrowest; from medium up every button shows, wrapping only when
+        # it has to. From large up there is room for all of them on one row.
+        self.assertEqual(self.toolbar(320), [7, 1])
+        buttons, rows = self.toolbar(640)
+        self.assertEqual(buttons, 14)
+        self.assertGreater(rows, 1)
+        self.assertEqual(self.toolbar(1024), [14, 1])
+        self.assertEqual(self.toolbar(1280), [14, 1])
+
+    def test_a_wrapped_toolbar_still_works(self):
+        self.page.set_viewport_size({'width': 640, 'height': 800})
+        self.page.reload()
+        textarea = self.page.locator('.v3-editor textarea')
+        textarea.fill('hello world')
+        textarea.evaluate('t => { t.focus(); t.setSelectionRange(6, 11); }')
+        self.page.locator('.editor-bold').click()
+        expect(textarea).to_have_value('hello **world**')
+        # The last button, on the second row.
+        self.page.locator('.editor-help').click()
+        expect(self.page.locator('#help-modal')).to_be_visible()
+
     def test_a_long_link_in_a_post_is_not_cut_off(self):
         # No hyphens: a browser can break a line at one. The card hides what
         # overflows it, so the page doesn't scroll; the end of the link is
