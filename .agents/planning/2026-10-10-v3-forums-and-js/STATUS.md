@@ -4574,7 +4574,7 @@ restored byte-identical:
 **The full suite under the deprecation gate, once, after the mutations: 1789
 tests, OK.**
 
-## Step 15 task 02 — the phone walk and shipping — walked 2026-12-05, docs unstaged for review
+## Step 15 task 02 — the phone walk and shipping — walked and shipped 2026-12-05
 
 Task file: `.agents/tasks/2026-10-10-v3-forums-and-js/step15/task-02-walk-and-ship.code-task.md`.
 Branch `phone-header`, on `5a748dba` (CI green).
@@ -4636,7 +4636,13 @@ showed beside the envelope and cleared once the message was read. Passed.
 **The suite** was not run again: no code has changed since task 01's gated
 run (1789 tests, OK), and CI passed on `5a748dba`.
 
+**Shipped 2026-12-05.** Docs committed (`4a9d366b`); `main` had nothing
+new to merge. CI green on the branch; `main` fast-forwarded to `4a9d366b`
+and pushed on Brian's word; CI green on `main` too. Brian deployed (`git
+pull`, `make prod-up`; no migrations) and checked surfguitar101.com on his
+phone, logged in: it looks good. **The phone header fits a long username in
+production; step 15 is complete, and with it every step of this plan.**
+
 **Still open, carried forward:** #41 (`flag_icon`); #42; #43; #50 (a long
 link in a news story, phones); #51 (`table.pm`, phones); #52 (the podcast
-player, phones); #53 (grouping the toolbar's buttons). Step 15 is the
-plan's last step.
+player, phones); #53 (grouping the toolbar's buttons).
