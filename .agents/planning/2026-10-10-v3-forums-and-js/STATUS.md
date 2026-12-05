@@ -4408,7 +4408,7 @@ byte-identical by `sha256`:
 **The full suite under the deprecation gate, once, after the mutations: 1783
 tests, OK.**
 
-## Step 14 task 05 — the tablet-width walk and shipping — walked 2026-12-05, docs unstaged for review
+## Step 14 task 05 — the tablet-width walk and shipping — walked and shipped 2026-12-05
 
 Task file: `.agents/tasks/2026-10-10-v3-forums-and-js/step14/task-05-walk-and-ship.code-task.md`.
 Branch `tablet-widths`, on `347e4768` (CI green).
@@ -4479,6 +4479,13 @@ checkouts.
 
 **The suite** was not run again: no code has changed since task 04's gated
 run (1783 tests, OK), and CI passed on `347e4768`.
+
+**Shipped 2026-12-05.** Docs committed (`59ba0d14`); `main` had nothing
+new to merge. CI green on the branch; `main` fast-forwarded to `59ba0d14`
+and pushed on Brian's word; CI green on `main` too. Brian deployed (`git
+pull`, `make prod-up`; no migrations) and checked surfguitar101.com at a
+tablet width: it looks good. **Every V3 page fits from 640 to 1024 in
+production; step 14 is complete.**
 
 **Still open, carried forward:** #41 (`flag_icon`); #42; #43; #50 (a long
 link in a news story, phones); #51 (`table.pm`, phones); #52 (the podcast
