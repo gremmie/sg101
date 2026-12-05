@@ -185,3 +185,19 @@ class MemberSearchAutocompleteTestCase(BrowserTestCase):
         expect(menu).to_be_visible()
         expect(menu).to_contain_text('brianneal')
         assert_directly_under(self, menu, username)
+
+
+class ViewProfileBrowserTestCase(BrowserTestCase):
+
+    def test_a_long_username_fits_a_tablet(self):
+        # The longest username the site allows, one unbroken word in the title.
+        subject = User.objects.create_user('KawangaNuts99999_OzziLopez_999', '', 'pw')
+        self.login(User.objects.create_user('pjmoto', '', 'pw'))
+        self.page.goto(self.live_server_url +
+                       reverse('bio-view_profile', args=[subject.username]))
+        for width in (640, 768, 1023):
+            with self.subTest(width=width):
+                self.page.set_viewport_size({'width': width, 'height': 800})
+                self.page.reload()
+                self.assertLessEqual(self.page.evaluate(
+                    'document.documentElement.scrollWidth - window.innerWidth'), 0)

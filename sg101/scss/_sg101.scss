@@ -37,6 +37,13 @@
    word-wrap: break-word;
 }
 
+// Page titles often print a member's string: a username, a topic name, an IP
+// address. At 40 px one long word could widen the page on a tablet; it breaks
+// instead, and only where it would otherwise overflow.
+h2 {
+   overflow-wrap: anywhere;
+}
+
 .inline-bullet-list {
    li {
       display: inline-block;
@@ -776,6 +783,18 @@ iframe[src*="vimeo"] {
    @include breakpoint(small only) {
       padding-left: 0.5rem;
       padding-right: 0.5rem;
+   }
+}
+
+// The section menus under the downloads, links and news banners. Horizontal
+// from medium up, but Foundation lays them out as table cells, which never
+// wrap, so five items at 24 px widened the page at 640. As a centred flex row
+// they wrap onto a second row instead. Phones keep the vertical list.
+.menu-centered > .menu {
+   @include breakpoint(medium) {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
    }
 }
 
