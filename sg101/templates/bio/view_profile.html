@@ -88,10 +88,10 @@
    <tr><th>Email</th><td><a href="mailto:{{ subject.email }}">{{ subject.email }}</a></td></tr>
    {% endif %}
    {% if profile.profile_html %}
-   <tr><th>Profile</th><td>{{ profile.profile_html|safe }}</td></tr>
+   <tr><th>Profile</th><td class="member-content">{{ profile.profile_html|safe }}</td></tr>
    {% endif %}
    {% if profile.signature_html %}
-   <tr><th>Signature</th><td>{{ profile.signature_html|safe }}</td></tr>
+   <tr><th>Signature</th><td class="member-content">{{ profile.signature_html|safe }}</td></tr>
    {% endif %}
    <tr><th>Elsewhere</th><td>{% elsewhere_links subject %}</td></tr>
    <tr><th>Time Zone</th><td>{{ profile.time_zone }}</td></tr>

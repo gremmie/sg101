@@ -44,6 +44,15 @@ h2 {
    overflow-wrap: anywhere;
 }
 
+// Text a member wrote, rendered from Markdown. A long word in it, usually a
+// pasted link, breaks rather than widening the page. `anywhere`, unlike
+// `break-word`, also lets the column or table cell holding it narrow. Forum
+// posts get the same from `.sg101-card .card-section`, which covers every
+// section of a post's card.
+.member-content {
+   overflow-wrap: anywhere;
+}
+
 .inline-bullet-list {
    li {
       display: inline-block;

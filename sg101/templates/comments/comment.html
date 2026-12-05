@@ -8,7 +8,7 @@
 {% if comment.is_removed %}
 <div class="comment-text-removed"><p><em>This comment has been removed.</em></p></div>
 {% else %}
-<div class="comment-text">{{ comment.html|safe }}</div>
+<div class="comment-text member-content">{{ comment.html|safe }}</div>
 {% endif %}
 <div class="comment-details">
 {% profile_link comment.user.username %} |

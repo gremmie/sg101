@@ -15,6 +15,7 @@ from playwright.sync_api import expect
 
 from core.services import get_redis_connection
 from core.tests.browser import BrowserTestCase
+from news.models import Category, Story
 from smiley.models import Smiley
 
 
@@ -1011,3 +1012,29 @@ class SubmitSmileyPickerTestCase(BrowserTestCase):
         modal = self.modal.bounding_box()
         title = self.modal.locator('.smiley-modal-title').bounding_box()
         self.assertAlmostEqual(title['y'], modal['y'], delta=2)
+
+
+# One unbroken word, wider than a desktop's story column, as a pasted link is.
+LONG_LINK = 'https://example.com/' + 'a1b2c3d4e5' * 18
+
+
+class LongLinkTestCase(BrowserTestCase):
+    """A story holding a long link doesn't widen the page."""
+    fixtures = ['news_categories.json']
+
+    def setUp(self):
+        super().setUp()
+        self.story = Story.objects.create(
+            title='Sketches', submitter=User.objects.create_user('pjmoto', '', 'pw'),
+            category=Category.objects.get(pk=1), short_markup='Hear it at ' + LONG_LINK,
+            long_markup='Or at ' + LONG_LINK, tags=[])
+
+    def test_a_long_link_fits_on_the_index_and_the_story_page(self):
+        for name, args in (('news-index_page', []), ('news-story', [self.story.pk])):
+            for width in (320, 1280):
+                with self.subTest(page=name, width=width):
+                    self.page.set_viewport_size({'width': width, 'height': 800})
+                    self.page.goto(self.live_server_url + reverse(name, args=args))
+                    expect(self.page.get_by_text('Hear it at')).to_be_visible()
+                    self.assertLessEqual(self.page.evaluate(
+                        'document.documentElement.scrollWidth - window.innerWidth'), 0)
