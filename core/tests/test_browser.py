@@ -1,10 +1,12 @@
 """Browser tests for what every page wearing `v3/base.html` shares."""
 import re
 
+from django.contrib.auth.models import User
 from django.urls import reverse
 from playwright.sync_api import expect
 
 from core.tests.browser import BrowserTestCase
+from messages.models import Message
 
 
 PHONE = {'width': 375, 'height': 812}
@@ -44,6 +46,63 @@ class PhoneMenuTestCase(BrowserTestCase):
         expect(self.icon).to_be_focused()
         self.page.keyboard.press('Enter')
         expect(self.forums).to_be_visible()
+
+
+class PhoneHeaderTestCase(BrowserTestCase):
+    """The top bar fits a phone for the longest username the site allows."""
+
+    def setUp(self):
+        super().setUp()
+        self.member = User.objects.create_user('KawangaNuts99999_OzziLopez_999', '', 'pw')
+        # The unread badge is the widest the top bar gets.
+        Message.objects.create(sender=User.objects.create_user('pjmoto', '', 'pw'),
+                               receiver=self.member, subject='Hi', message='Hello')
+        self.login(self.member)
+
+    def load(self, width):
+        self.page.set_viewport_size({'width': width, 'height': 800})
+        self.page.goto(self.live_server_url + reverse('polls-main'))
+
+    def test_the_header_fits_a_phone(self):
+        for width in (320, 360):
+            with self.subTest(width=width):
+                self.load(width)
+                expect(self.page.get_by_role('button', name='Logout')).to_be_visible()
+                self.assertLessEqual(self.page.evaluate(
+                    'document.documentElement.scrollWidth - window.innerWidth'), 0)
+
+    def test_logout_works_on_a_phone(self):
+        self.load(320)
+        self.page.get_by_role('button', name='Logout').click()
+        expect(self.page.locator('#base-header').get_by_role('link', name='Login')).to_be_visible()
+
+    def test_an_unread_message_shows_on_a_phone(self):
+        self.load(320)
+        expect(self.page.locator('#base-header .badge')).to_have_text('1')
+        expect(self.page.locator('#base-header .badge')).to_be_visible()
+
+    def test_the_messages_link_shows_with_nothing_unread(self):
+        Message.objects.all().delete()
+        self.load(320)
+        expect(self.page.locator('#base-header .badge')).to_have_count(0)
+        expect(self.page.locator('#base-header .fi-mail')).to_be_visible()
+
+    def test_the_messages_link_keeps_its_name_on_a_phone(self):
+        # Shown as an icon, the link still reads as Private Messages.
+        self.load(320)
+        expect(self.page.locator('#base-header').get_by_role(
+            'link', name=re.compile('^Private Messages'))).to_be_visible()
+
+
+class AnonymousPhoneHeaderTestCase(BrowserTestCase):
+
+    def test_the_header_fits_a_phone(self):
+        for width in (320, 360):
+            with self.subTest(width=width):
+                self.page.set_viewport_size({'width': width, 'height': 800})
+                self.page.goto(self.live_server_url + reverse('polls-main'))
+                self.assertLessEqual(self.page.evaluate(
+                    'document.documentElement.scrollWidth - window.innerWidth'), 0)
 
 
 class HeaderAlignmentTestCase(BrowserTestCase):

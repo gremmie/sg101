@@ -33,8 +33,12 @@
                <ul class="menu">
                   <li><a href="/"><i class="fi-home size-24" title="SG101 Home"></i></a></li>
                   {% if user.is_authenticated %}
-                     <li><a href="{% url 'bio-me' %}">{{ user.username }}'s Profile</a></li>
-                     <li><a href="{% url 'messages-inbox' %}">Private Messages
+                     {# On a phone the account links shed their long words, so a long #}
+                     {# username can't push Logout off the screen. The label comes     #}
+                     {# before the icon: Foundation's menu middle-aligns a span that   #}
+                     {# follows an icon, which would move the label from medium up.    #}
+                     <li><a href="{% url 'bio-me' %}"><span class="show-for-medium">{{ user.username }}'s </span>Profile</a></li>
+                     <li><a href="{% url 'messages-inbox' %}"><span class="messages-label">Private Messages</span><i class="fi-mail size-24 hide-for-medium" title="Private Messages" aria-hidden="true"></i>
                         {% unread_messages %}</a></li>
                      {# A POST, not a link: LogoutView stopped accepting GET in 5.0, #}
                      {# because a bare link lets any other page log a member out.    #}

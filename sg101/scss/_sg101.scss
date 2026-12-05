@@ -428,6 +428,14 @@ table.sg101-stack {
    }
 }
 
+// The header's Private Messages link is an envelope icon on a phone; its label
+// stays for screen readers.
+.messages-label {
+   @include breakpoint(small only) {
+      @include element-invisible;
+   }
+}
+
 // Logout has to be a POST, since LogoutView stopped accepting GET, but it is
 // still a menu item -- so the button that submits it is dressed as one.
 // Foundation already resets a button's padding, border and background, which
