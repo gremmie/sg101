@@ -4491,3 +4491,85 @@ production; step 14 is complete.**
 link in a news story, phones); #51 (`table.pm`, phones); #52 (the podcast
 player, phones); #53 (grouping the toolbar's buttons); step 15 (the phone
 header).
+
+## Step 15 task 01 — the phone header fits a long username — DONE 2026-12-05, unstaged for review
+
+Task file: `.agents/tasks/2026-10-10-v3-forums-and-js/step15/task-01-phone-header.code-task.md`.
+Branch `phone-header`, cut from `main` at `8d7ed409` (the task files).
+
+**What changed.**
+
+- `v3/base.html`, the top bar's account links, below medium only:
+  - The profile link reads "Profile". The username and "'s " sit in a
+    `show-for-medium` span.
+  - Private Messages is an envelope (`fi-mail`, `hide-for-medium`) with its
+    unread badge.
+- `_sg101.scss`: the label's span, `.messages-label`, is hidden on a phone
+  by Foundation's `element-invisible`, so screen readers still read "Private
+  Messages". The rebuilt `main.min.css` comes with it.
+- From medium up the markup renders as before. Logout is unchanged: still a
+  POST with its CSRF token.
+
+**The label comes before the icon in the markup.** With the icon first,
+Foundation's `.menu > li > a i + span` gave the label `vertical-align:
+middle`, which made the link 1 px taller and moved the header 1-2 px at
+640-1280 for members with a badge or a long name. Measured, then fixed by
+the order; the template comment says why.
+
+**The options, measured on dev by DOM edits** (headless Chromium in `web`,
+GETs only, sessions for `dp`, `CaptainSpringfield` and
+`KawangaNuts99999_OzziLopez_999` made through `AUTHENTICATION_BACKENDS[0]`
+and deleted after). Every member was given an unread badge of "12", the
+widest case. Sideways scroll at 320 / 360, and the top bar's height:
+
+| | `dp` | `CaptainSpringfield` | 30 characters | Bar |
+|---|---|---|---|---|
+| today | 6 / 0 | 103 / 63 | 236 / 196 | 134 |
+| A "Profile" | 6 / 0 | 6 / 0 | 6 / 0 | 134 (labels break over two lines) |
+| B envelope | 0 / 0 | 59 / 19 | 193 / 153 | 127 |
+| **A + B** | **0 / 0** | **0 / 0** | **0 / 0** | **104**, anonymous's height |
+| C account links into the phone menu | 0 | 0 | 0 | 104, Logout and badge hidden |
+| D the bar wraps | 0 | 0 | 0 | 149, 203 for 30 characters |
+
+**Brian chose A + B (2026-12-05)** from screenshots (session scratchpad; they
+show members' names).
+
+**Measured on the real build, before (`main`, by `git stash`) and after**,
+at 320, 360, 375, 640, 768, 1024 and 1280, for anonymous and the three
+members:
+
+- At 320-375, the scroll is 0 for everyone and the bar 104 px.
+- **From 640 up, every header item's box (text, left, top, width, height)
+  and the bar's height are identical** to `main` for all four roles.
+- Anonymous is identical at every width.
+
+**Tests**, `core/tests/test_browser.py`. `PhoneHeaderTestCase` logs in as a
+30-character member with an unread message:
+
+- `test_the_header_fits_a_phone`: at 320 and 360, Logout visible and no
+  sideways scroll. Failed first: 236 and 196 px.
+- `test_logout_works_on_a_phone`: at 320, Logout logs out.
+- `test_an_unread_message_shows_on_a_phone`: the badge reads 1 and is
+  visible.
+- `test_the_messages_link_shows_with_nothing_unread`: the envelope shows
+  with no badge.
+- `test_the_messages_link_keeps_its_name_on_a_phone`: the link's accessible
+  name starts "Private Messages".
+
+`AnonymousPhoneHeaderTestCase.test_the_header_fits_a_phone`: 320 and 360.
+The logout, badge and anonymous tests passed before the change too. They
+guard what the fix must not break.
+
+**Mutations**, from a script whose restores are checked by `sha256`, each
+restored byte-identical:
+
+| Mutation | Caught by |
+|---|---|
+| M1 the username shown on a phone | fits (320, 360) |
+| M2 the label's phone rule removed | fits (320) |
+| M3 the envelope removed | **survived at first** (the label hidden, the link vanished with nothing unread); `test_the_messages_link_shows_with_nothing_unread` was added, and catches it |
+| M4 the envelope shown from medium up | **survived**: no test checks the desktop header's look (Brian prefers few CSS tests); the box comparison above covers it |
+| M5 the label removed | the accessible name |
+
+**The full suite under the deprecation gate, once, after the mutations: 1789
+tests, OK.**
