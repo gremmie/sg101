@@ -4407,3 +4407,80 @@ byte-identical by `sha256`:
 
 **The full suite under the deprecation gate, once, after the mutations: 1783
 tests, OK.**
+
+## Step 14 task 05 — the tablet-width walk and shipping — walked 2026-12-05, docs unstaged for review
+
+Task file: `.agents/tasks/2026-10-10-v3-forums-and-js/step14/task-05-walk-and-ship.code-task.md`.
+Branch `tablet-widths`, on `347e4768` (CI green).
+
+**Task 01's probe and logs were gone** with its session scratchpad, so the
+probe was rebuilt from task 01's page list above. **So that before and after
+come from one measurer, it ran twice:** on `b5161d6f` (the step 14 task
+files, no step 14 code) checked out in place, and on `347e4768`. Headless
+Chromium in `web` against the dev server, the debug toolbar off, every
+non-GET aborted by a context route. Sessions for `dp` (pk 32) and
+`CaptainSpringfield` (pk 12) were made through `AUTHENTICATION_BACKENDS[0]`
+and deleted after. The ten fragment caches (the sidebar's five, the home
+slideshow, the forum index's two, member flags, top donors) were deleted
+before each run. Snapshot first:
+`sg101-20261205-145220-before-step14-walk.dump`.
+
+**The pages:** 41 anonymous, 46 member (task 01's twelve login-only pages
+among them) and 10 moderator, at 360, 640, 768, 1023, 1024 and 1280: 582
+loads per run. All 200, all V3, no page errors, no redirects, in both runs.
+`markdown_help` was left out, as in task 01. The post IP, stranger, spammer
+and edit subjects are the newest Gear post not by the moderator (485647).
+
+**Sideways scroll, before → after.** All 44 pages that scrolled at any
+width are listed. Every other page measured 0 everywhere, both times.
+
+| Page | 640 | 768 | 1023 / 1024 |
+|---|---|---|---|
+| Gear, active topics (anonymous, member, moderator) | 277 → 0 | 181 → 0 | 0 |
+| Surf Music | 210 → 0 | 114 → 0 | 0 |
+| unanswered | 219 → 0 | 123 → 0 | 0 |
+| `mod_forum` | 237 → 0 | 141 → 0 | 0 |
+| the forums index (anonymous / member) | 33 / 16 → 0 | 0 | 0 |
+| topic 41534, new topic, new post, edit post (both roles) | 277 → 0 | 181 → 0 | 0 |
+| news submit, calendar add, PM compose, profile edit, download details | 211 → 0 | 115 → 0 | 0 |
+| downloads add, a PM | 238 → 0 | 142 → 0 | 0 |
+| the five downloads list pages | 83 → 0 | 0 | 0 |
+| five links pages (anonymous) / links add (member) | 18 / 94 → 0 | 0 | 0 |
+| a profile for a 30-character username | 196 → 0 | 100 → 0 | 0 |
+| post IP (moderator) | 55 → 0 | 0 | 0 |
+
+These match task 01's numbers. **After: no page scrolls sideways at 640,
+768, 1023 or 1024.**
+
+**360 and 1280 unchanged:** scroll, visible table columns and the toolbar's
+buttons and rows are identical before and after on all 97 page and role
+pairs at both widths (0 differences). What scrolls at 360 is what task 01
+found, unchanged:
+
+- the home page, news date and a tag page, 34 px: #50
+- the podcast episode, 70: #52
+- a PM, 6: #51 (task 01's 143 was a different message)
+- the moderator's header, 63, on all ten moderator pages: step 15
+
+None scrolls at 1280.
+
+**Columns and toolbar, after.** The topic tables show 2 columns from 640
+to 1023 (`mod_forum` 3), and 5 (the index 4) from 1024. Favorites and
+subscriptions keep their 2. Each toolbar keeps every button (14 forum, 13
+elsewhere): 2 rows at 640, 1 from 1023, where before it was one
+overflowing row. Screenshots (84, both runs, nine demo pages at 640, 768
+and 1024) stay in the session scratchpad. At 768 the forum box's Help
+button sits alone on the second row.
+
+**The walk left the dev database as found:** the snapshot was restored,
+`reindex_search` rebuilt 518,286 documents, `reconcile_search` is clean and
+`rebuild_redis --check` matches. The working tree was clean after both
+checkouts.
+
+**The suite** was not run again: no code has changed since task 04's gated
+run (1783 tests, OK), and CI passed on `347e4768`.
+
+**Still open, carried forward:** #41 (`flag_icon`); #42; #43; #50 (a long
+link in a news story, phones); #51 (`table.pm`, phones); #52 (the podcast
+player, phones); #53 (grouping the toolbar's buttons); step 15 (the phone
+header).
