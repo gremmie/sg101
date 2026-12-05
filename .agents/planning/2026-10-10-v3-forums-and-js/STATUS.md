@@ -4330,3 +4330,80 @@ after N3's rule went.
 
 **The full suite under the deprecation gate, once, after the padding change:
 1780 tests, OK.**
+
+## Step 14 task 04 — the section menus and long page titles fit tablet widths — DONE 2026-12-05, unstaged for review
+
+Task file: `.agents/tasks/2026-10-10-v3-forums-and-js/step14/task-04-nav-menus-and-titles.code-task.md`.
+Branch `tablet-widths`.
+
+**What changed.** `_sg101.scss`, with the rebuilt `main.min.css`:
+
+- `.menu-centered > .menu` is a centred, wrapping flex row from medium up.
+  That covers the downloads, links and news section menus. Foundation laid
+  them out as table cells, which never wrap. Phones keep the vertical list.
+- `h2` gets `overflow-wrap: anywhere`, site-wide. A word breaks only where
+  it would otherwise overflow.
+
+No template changed.
+
+**The candidates, by injected CSS on dev** (headless Chromium in `web`,
+every non-GET aborted, sessions for `dp` and `CaptainSpringfield` made
+through `AUTHENTICATION_BACKENDS[0]` and deleted after). Overflow at 640:
+
+| | Downloads (member) | Links, anonymous / member | Profile, 30-char name | Post IP |
+|---|---|---|---|---|
+| today | 83 | 18 / 94 | 196 | 302 |
+| M1 `large-horizontal` (vertical to 1023) | 0 | 0 / 0 | | |
+| M2 wrapping flex row | 0 | 0 / 0 | | |
+| M3 0.5rem side padding at medium | 3 | 0 / 14 | | |
+| `h2` `overflow-wrap: anywhere` | | | 0 | 0 |
+
+M1 and M2 measured 0 at 768 and 1023 as well. M2's rows: two at 640 and
+768 (one for anonymous links at 768), one at 1023. Today at 768
+"Highest Rated" breaks over two lines inside its cell, and with M2 it moves
+to the second row instead. M1 stacks five 24 px items, 232 px tall, from
+640 to 1023. News doesn't overflow at any width. At 640 its "Submit News"
+broke inside its cell, and with M2 it goes to a second row.
+
+**A longer post IP than task 01's**, an IPv6 address on a Gear post (not
+quoted), overflowed by 206 px at 768 and **15 at 1023**, where task 01 had
+found none. With the `h2` rule: 0 at 640, 768, 1023 and 1280. Its 63 px at
+360 is unchanged with or without it: the moderator's header, plan step 15.
+
+**Brian's choices, 2026-12-05, from screenshots** (in the session
+scratchpad): **M2, the news menu included, and the `h2` rule on every
+`h2`** rather than a class on the dozen titles that print a member's
+string (usernames, IPs, topic, forum and event names).
+
+**360 and 1280 unchanged, measured on the real build:** every menu item's
+box on downloads (member) and links (anonymous and member) is identical to
+today's at 360, 1023 and 1280. At 640 and 768 they match the injected M2.
+The news menu was measured by overflow and row count only (one row from 768
+up, as today), not box by box. With the `h2` rule the profile and post IP
+titles have the same height at 1280 as before.
+
+**Tests**, at 640, 768 and 1023, no sideways scroll:
+
+- `downloads/tests/test_browser.py` (new),
+  `NavigationMenuBrowserTestCase.test_the_menu_fits_a_tablet`: the index,
+  as a member.
+- `weblinks/tests/test_browser.py` (new),
+  `NavigationMenuBrowserTestCase.test_a_members_menu_fits_a_tablet`: links
+  add, as a member (the five-item menu).
+- `bio` `ViewProfileBrowserTestCase.test_a_long_username_fits_a_tablet`: a
+  profile for `KawangaNuts99999_OzziLopez_999`.
+
+Written first, they failed with task 01's numbers: 83, 94, and 196 and 100.
+
+**Mutations**, on the built `main.min.css`, each restored and checked
+byte-identical by `sha256`:
+
+| Mutation | Caught by |
+|---|---|
+| A the menu flex rule removed | downloads and links (640) |
+| B `flex-wrap` removed | downloads and links (640) |
+| C `justify-content` removed | **survived**: no test checks position. Centring is covered by the box-by-box comparison above, not by a test (Brian prefers few CSS tests) |
+| D the `h2` rule removed | profile (640, 768) |
+
+**The full suite under the deprecation gate, once, after the mutations: 1783
+tests, OK.**
