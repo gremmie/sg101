@@ -4573,3 +4573,70 @@ restored byte-identical:
 
 **The full suite under the deprecation gate, once, after the mutations: 1789
 tests, OK.**
+
+## Step 15 task 02 — the phone walk and shipping — walked 2026-12-05, docs unstaged for review
+
+Task file: `.agents/tasks/2026-10-10-v3-forums-and-js/step15/task-02-walk-and-ship.code-task.md`.
+Branch `phone-header`, on `5a748dba` (CI green).
+
+**The walk** is step 14 task 05's probe with two changes. The widths are
+320, 360, 640 and 1280. A fourth role was added: the 30-character member
+(`KawangaNuts99999_OzziLopez_999`), walking the member's 46 pages. It also
+records the header: the top bar's height, and whether Logout, the unread
+badge and search are visible and inside the window. It ran twice, before
+(`main`, `8d7ed409`, no step 15 code) and after (`5a748dba`), with the same
+hygiene:
+
+- POSTs aborted
+- sessions made through `AUTHENTICATION_BACKENDS[0]` and deleted after
+- the fragment caches deleted before each run
+- snapshot first: `sg101-20261205-161152-before-step15-walk.dump`
+
+In the dev data `CaptainSpringfield` has one unread message, so the real
+badge was walked.
+
+**143 page and role pairs, 572 loads per run.** No page errors and the same
+statuses in both runs. All V3 but one: the 30-character member opening
+`dp`'s edit-post page gets the bare 403 page, before and after.
+
+**Sideways scroll at 320 / 360, before → after:**
+
+| Role | Pages | Before | After |
+|---|---|---|---|
+| moderator | 9 of 10 | 103 / 63 | **0 / 0** |
+| 30-character member | 44 of 46 | 236 / 196 | **0 / 0** |
+| `dp` | 44 of 46 | 6 / 0 | **0 / 0** |
+| every role | the home page | 74 / 34 (`dp`, anonymous); the header's, larger, for the other two | 74 / 34: #50 |
+| anonymous | news date, a tag page | 74 / 34 | 74 / 34: #50 |
+| anonymous | podcast episode 15 | 110 / 70 | 110 / 70: #52 |
+| `dp` | a PM | 46 / 6 | 46 / 6: #51 |
+
+**After, nothing in the header scrolls a phone.** What remains at 320 and
+360 is the three filed issues, by what they measured before.
+
+**On a phone, after:** the top bar is 104 px for every member at 320 and
+360, Logout is visible and inside the window on every page, and the
+moderator's badge (1) shows.
+
+**640 and 1280 unchanged:** scroll, table columns, toolbar, bar height and
+every header item's box (text, position, size) are identical before and
+after on all 143 pairs (0 differences).
+
+Screenshots (88, the top bar for eleven pages at 320 and 360) stay in the
+session scratchpad. **The walk left the dev database as found:** the
+snapshot was restored, `reindex_search` rebuilt 518,286 documents,
+`reconcile_search` is clean and `rebuild_redis --check` matches. The
+working tree was clean after both checkouts.
+
+**Brian's phone check**, on the dev server at the Mac's LAN address, logged
+in as `Brian`, with a test PM from `dp` sent to him on dev for the purpose
+(message 33172, dev only): the header fits, Logout works, the unread badge
+showed beside the envelope and cleared once the message was read. Passed.
+
+**The suite** was not run again: no code has changed since task 01's gated
+run (1789 tests, OK), and CI passed on `5a748dba`.
+
+**Still open, carried forward:** #41 (`flag_icon`); #42; #43; #50 (a long
+link in a news story, phones); #51 (`table.pm`, phones); #52 (the podcast
+player, phones); #53 (grouping the toolbar's buttons). Step 15 is the
+plan's last step.
