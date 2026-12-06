@@ -18,11 +18,12 @@ from django.shortcuts import get_object_or_404
 from django.shortcuts import render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
-from django.db.models import F
+from django.db.models import Count, F
+from django.db.models.functions import Greatest
 
 import antispam
 import antispam.utils
-from bio.models import BadgeOwnership
+from bio.models import BadgeOwnership, UserProfile
 from core.paginator import DiggPaginator
 from core.functions import email_admins, quote_message
 
@@ -533,10 +534,9 @@ def _delete_post(post):
 def _delete_topic(topic):
     """
     Internal function to delete an entire topic.
-    Deletes the topic and all posts contained within.
+    Deletes the topic and all posts contained within, taking them off their
+    authors' post counts as _delete_post does for one.
     Adjusts the parent forum's last_post as needed.
-    Note that we don't bother adjusting all the users'
-    post counts as that doesn't seem to be worth the effort.
     """
     parent_forum = topic.forum
     if parent_forum.last_post and parent_forum.last_post.topic == topic:
@@ -556,6 +556,13 @@ def _delete_topic(topic):
     # to a post when we delete posts.
     topic.last_post = None
     topic.save()
+
+    # Take the posts off their authors' post counts, never below zero. One
+    # update per author rather than per post.
+    per_author = posts.values('user').annotate(n=Count('id'))
+    for row in per_author:
+        UserProfile.objects.filter(user=row['user']).update(
+            forum_post_count=Greatest(F('forum_post_count') - row['n'], 0))
 
     # delete all posts in bulk
     posts.delete()

@@ -18,9 +18,10 @@ from django.contrib.auth.models import User
 from django.test import TestCase
 from django.urls import reverse
 
+from bio.models import UserProfile
 from forums.models import Forum, Post, Topic
 from forums.tools import delete_user_posts
-from forums.views.main import delete_single_post
+from forums.views.main import _bulk_delete, _delete_topic, delete_single_post
 
 
 class DeletePathTestCase(TestCase):
@@ -216,3 +217,63 @@ class DeleteUserPostsTestCase(DeletePathTestCase):
         delete_user_posts(self.user)
 
         self.assertTrue(Forum.objects.filter(pk=self.forum.pk).exists())
+
+
+class TopicDeletePostCountTestCase(DeletePathTestCase):
+    """Deleting a topic takes its posts off their authors' forum post counts,
+    as deleting a single post takes one off.
+
+    """
+    def setUp(self):
+        super().setUp()
+        self.other = User.objects.create_user('ivan', 'ivan@example.com', 'pw')
+        self.bystander = User.objects.create_user('kim', 'kim@example.com',
+                                                  'pw')
+        self.set_count(self.user, 10)
+        self.set_count(self.other, 5)
+        self.set_count(self.bystander, 7)
+
+    def set_count(self, user, n):
+        UserProfile.objects.filter(user=user).update(forum_post_count=n)
+
+    def count(self, user):
+        return UserProfile.objects.get(user=user).forum_post_count
+
+    def post_by(self, user, n):
+        for i in range(n):
+            Post.objects.create(topic=self.topic, user=user, body='post')
+
+    def test_each_author_loses_their_posts_in_the_topic(self):
+        self.post_by(self.user, 3)
+        self.post_by(self.other, 1)
+
+        _delete_topic(Topic.objects.get(pk=self.topic.pk))
+
+        self.assertEqual(self.count(self.user), 7)
+        self.assertEqual(self.count(self.other), 4)
+        self.assertEqual(self.count(self.bystander), 7)
+
+    def test_a_count_never_goes_below_zero(self):
+        """A count that is already short, as counts from before this change
+        can be, stops at zero.
+
+        """
+        self.post_by(self.user, 3)
+        self.set_count(self.user, 1)
+
+        _delete_topic(Topic.objects.get(pk=self.topic.pk))
+
+        self.assertEqual(self.count(self.user), 0)
+
+    def test_a_bulk_delete_adjusts_each_topics_authors(self):
+        self.post_by(self.user, 2)
+        second = Topic.objects.create(forum=self.forum, name='Another',
+                                      user=self.other)
+        Post.objects.create(topic=second, user=self.other, body='post')
+        Post.objects.create(topic=second, user=self.user, body='post')
+
+        _bulk_delete(self.forum, [self.topic.pk, second.pk])
+
+        self.assertEqual(self.count(self.user), 7)
+        self.assertEqual(self.count(self.other), 4)
+
