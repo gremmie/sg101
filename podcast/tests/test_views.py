@@ -78,11 +78,8 @@ class DetailTestCase(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, 'Episode 13')
 
-    def test_no_flash_fallback(self):
-        # The player is HTML5 only: no Flash solution, and so no swfPath for
-        # jPlayer to load a .swf from.
+    def test_an_episode_without_an_alt_file_offers_one_source(self):
         response = self.client.get(
                 reverse('podcast-detail', args=[self.item.pk]))
-        self.assertContains(response, 'solution: "html"')
-        self.assertNotContains(response, 'swfPath')
-        self.assertNotContains(response, 'Flash')
+        self.assertEqual(response.context['sources'],
+                         ['https://example.com/podcast/sg101-13.mp3'])

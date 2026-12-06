@@ -2,7 +2,6 @@
 Views for the podcast application.
 
 """
-import json
 import os.path
 from urllib.parse import urlparse
 
@@ -24,34 +23,18 @@ def get_ext_from_url(url):
      return ext
 
 
-def jplayer_params(ext, url, alt_ext, alt_url):
+def audio_sources(ext, url, alt_ext, alt_url):
      """
-     Compute and returns a 2-tuple: (jplayer_media, jplayer_supplied)
-     where
-          jplayer_media: a string representation of the JSON for the
-                jplayer setMedia parameter
-          jplayer_supplied: the string for the jplayer supplied parameter
-
-     media_list is an input list or tuple of 2-tuples of the form
-          (media_type, url)
-     where media_type is e.g. mp3, m4a, ogg, etc.
-
+     Returns the episode's media URLs in the order the player should try them:
+     an m4a before an mp3, the order the site's players have always used.
      """
-     media = dict([(ext, url)])
-     if alt_ext and alt_url:
-          media[alt_ext] = alt_url
-
-     # prefer mp4 to mp3
-     if alt_ext is None:
-          supplied = [ext]
-     elif ext == "m4a":
-          supplied = (ext, alt_ext)
-     else:
-          supplied = (alt_ext, ext)
-
-     supplied = ", ".join(supplied)
-
-     return json.dumps(media), supplied
+     sources = [url]
+     if alt_url:
+          if alt_ext == "m4a" and ext != "m4a":
+               sources.insert(0, alt_url)
+          else:
+               sources.append(alt_url)
+     return sources
 
 
 def index(request):
@@ -73,16 +56,15 @@ def detail(request, id):
     if podcast.alt_enclosure_url:
         alt_ext = get_ext_from_url(podcast.alt_enclosure_url)
 
-    jplayer_media, jplayer_supplied = jplayer_params(ext, podcast.enclosure_url,
-              alt_ext, podcast.alt_enclosure_url)
+    sources = audio_sources(ext, podcast.enclosure_url, alt_ext,
+                            podcast.alt_enclosure_url)
 
     return render(request, 'podcast/detail.html', {
         'channel': podcast.channel,
         'podcast': podcast,
         'ext': ext,
         'alt_ext': alt_ext,
-        'jplayer_media': jplayer_media,
-        'jplayer_supplied': jplayer_supplied,
+        'sources': sources,
         })
 
 

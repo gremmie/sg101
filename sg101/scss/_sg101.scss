@@ -815,6 +815,12 @@ iframe[src*="vimeo"] {
    }
 }
 
+// A podcast episode's player, the browser's own. Its default width is narrow
+// beside the episode's text; it takes the column's instead.
+.podcast-player {
+   width: 100%;
+}
+
 // The pagination fragment, core/v3/pagination.html. Its Previous and Next, and
 // on a phone First and Last, are small icon buttons; on a phone the page the
 // reader is on replaces the numbers. Foundation shows only an item list's first
