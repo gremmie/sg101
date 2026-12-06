@@ -38,6 +38,7 @@ import forums.permissions as perms
 from forums.signals import (notify_new_topic, notify_updated_topic,
         notify_new_post, notify_updated_post)
 from forums.latest import get_latest_topic_ids
+import forums.latest
 
 #######################################################################
 
@@ -496,6 +497,7 @@ def delete_single_post(post):
         _delete_topic(post.topic)
     else:
         _delete_post(post)
+    forums.latest.recount()
 
 
 def _delete_post(post):
@@ -660,6 +662,7 @@ def mod_topic_delete(request, id):
     if perms.can_moderate(topic.forum, request.user):
         forum_url = topic.forum.get_absolute_url()
         _delete_topic(topic)
+        forums.latest.recount()
         return HttpResponseRedirect(forum_url)
 
     return HttpResponseForbidden()
@@ -1021,6 +1024,7 @@ def _bulk_delete(forum, topic_ids):
         except Topic.DoesNotExist:
             continue
         _delete_topic(topic)
+    forums.latest.recount()
 
 
 def _bulk_move(topic_ids, old_forum, new_forum):

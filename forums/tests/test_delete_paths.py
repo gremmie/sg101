@@ -15,10 +15,13 @@ only the first proves the least interesting one.
 
 """
 from django.contrib.auth.models import User
+from django.core.cache import cache
 from django.test import TestCase
 from django.urls import reverse
 
 from bio.models import UserProfile
+from core.services import get_redis_connection
+from forums.latest import POST_COUNT_KEY, TOPIC_COUNT_KEY
 from forums.models import Forum, Post, Topic
 from forums.tools import delete_user_posts
 from forums.views.main import _bulk_delete, _delete_topic, delete_single_post
@@ -276,4 +279,65 @@ class TopicDeletePostCountTestCase(DeletePathTestCase):
 
         self.assertEqual(self.count(self.user), 7)
         self.assertEqual(self.count(self.other), 4)
+
+
+class DeleteRecountTestCase(DeletePathTestCase):
+    """The public post and topic counts kept in Redis count themselves up as
+    posts and topics are made, and are recounted from the database after a
+    delete. Each test starts them wrong, as drift since the last rebuild leaves
+    them, so a recount is what puts them right.
+
+    """
+    def setUp(self):
+        super().setUp()
+        self.conn = get_redis_connection()
+        self.addCleanup(self.conn.delete, POST_COUNT_KEY, TOPIC_COUNT_KEY)
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.first = self._post('first')
+        self.second = self._post('second')
+        self.conn.mset({POST_COUNT_KEY: 999, TOPIC_COUNT_KEY: 999})
+
+    def assertCountsMatchTheDatabase(self):
+        self.assertEqual(int(self.conn.get(POST_COUNT_KEY)),
+                         Post.objects.count())
+        self.assertEqual(int(self.conn.get(TOPIC_COUNT_KEY)),
+                         Topic.objects.count())
+
+    def test_deleting_a_post(self):
+        delete_single_post(self.second)
+
+        self.assertCountsMatchTheDatabase()
+        self.assertEqual(int(self.conn.get(POST_COUNT_KEY)), 1)
+
+    def test_deleting_a_topics_only_post(self):
+        self.second.delete()
+        self.topic.refresh_from_db()
+        self.conn.mset({POST_COUNT_KEY: 999, TOPIC_COUNT_KEY: 999})
+
+        delete_single_post(Post.objects.get(pk=self.first.pk))
+
+        self.assertCountsMatchTheDatabase()
+        self.assertEqual(int(self.conn.get(TOPIC_COUNT_KEY)), 0)
+
+    def test_a_moderator_deleting_a_topic(self):
+        moderator = User.objects.create_superuser('mod', 'mod@example.com',
+                                                  'pw')
+        self.client.force_login(moderator)
+
+        self.client.post(reverse('forums-mod_topic_delete',
+                                 args=[self.topic.pk]))
+
+        self.assertFalse(Topic.objects.filter(pk=self.topic.pk).exists())
+        self.assertCountsMatchTheDatabase()
+
+    def test_a_bulk_delete(self):
+        _bulk_delete(self.forum, [self.topic.pk])
+
+        self.assertCountsMatchTheDatabase()
+
+    def test_deleting_a_spammers_posts(self):
+        delete_user_posts(self.user)
+
+        self.assertCountsMatchTheDatabase()
 

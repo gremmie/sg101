@@ -210,8 +210,8 @@ def _update_post_feeds(conn, post):
 
 def _update_post_count(conn, public_forums):
     """
-    Updates the post count we cache in Redis. Doing a COUNT(*) on the post table
-    can be expensive in MySQL InnoDB.
+    Counts a new post into the public post count we keep in Redis. A delete
+    recounts instead; see recount().
 
     """
     result = conn.incr(POST_COUNT_KEY)
@@ -388,6 +388,21 @@ def _describe_list(key, actual, expected):
     return "%s holds %d ID(s), expected %d; first difference at position " \
            "%d: %s, expected %s" % (key, len(actual), len(expected), n, held,
                                     wanted)
+
+
+def recount():
+    """
+    Sets the public post and topic counts from the database. New posts and
+    topics count themselves up one at a time; a delete calls this rather than
+    counting down, which also corrects any drift since the last rebuild.
+
+    """
+    try:
+        post_count, topic_count = _expected_counts(_public_forum_ids())
+        conn = get_redis_connection()
+        conn.mset({POST_COUNT_KEY: post_count, TOPIC_COUNT_KEY: topic_count})
+    except redis.RedisError as e:
+        logger.error(e)
 
 
 def _public_forum_ids():

@@ -77,6 +77,10 @@ def delete_user_posts(user):
     TopicLastVisit.objects.filter(user=user).delete()
     ForumLastVisit.objects.filter(user=user).delete()
 
+    # forums.latest imports this module, so it can't be imported at the top.
+    import forums.latest
+    forums.latest.recount()
+
 
 def create_topic(forum_slug, user, topic_name, post_body, ip='', sticky=False,
         locked=False):
