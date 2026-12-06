@@ -1,5 +1,5 @@
 {% load bio_tags %}
-<table class="pm">
+<table class="pm member-content">
    <tr><th>From:</th><td>{% profile_link msg.sender.username %}</td></tr>
    <tr><th>To:</th><td>{% profile_link msg.receiver.username %}</td></tr>
    <tr><th>Send Date:</th><td>{{ msg.send_date|date:"M j, Y g:i A" }}</td></tr>
