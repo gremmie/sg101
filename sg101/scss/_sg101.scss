@@ -821,6 +821,20 @@ iframe[src*="vimeo"] {
    width: 100%;
 }
 
+// A thin line between the toolbar's groups of buttons: formatting, inserting
+// and tools. Phones, whose seven buttons only just fit at 320 px, get less
+// room around it.
+.v3-editor .menu > li.toolbar-group-start {
+   border-left: 1px solid $medium-gray;
+   margin-left: 0.375rem;
+   padding-left: 0.375rem;
+
+   @include breakpoint(small only) {
+      margin-left: 0.125rem;
+      padding-left: 0.125rem;
+   }
+}
+
 // The pagination fragment, core/v3/pagination.html. Its Previous and Next, and
 // on a phone First and Last, are small icon buttons; on a phone the page the
 // reader is on replaces the numbers. Foundation shows only an item list's first
