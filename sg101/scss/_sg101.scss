@@ -445,6 +445,35 @@ table.sg101-stack {
    }
 }
 
+// On a phone the header stacks: its links on one row, search below. The links
+// spread across the row, centred on one line, since spreading makes each a flex
+// item and the text links would otherwise sit higher than the icons. The
+// search box takes the room its button leaves, rather than Foundation's
+// 200 px.
+@include breakpoint(small only) {
+   .top-bar-left > .menu {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+   }
+
+   #top-search > .menu {
+      display: flex;
+      flex-wrap: nowrap;
+      column-gap: 0.5rem;
+
+      > li:first-child {
+         flex: 1 1 auto;
+      }
+   }
+
+   #top-search input {
+      max-width: none;
+      width: 100%;
+      margin-right: 0;
+   }
+}
+
 // Logout has to be a POST, since LogoutView stopped accepting GET, but it is
 // still a menu item -- so the button that submits it is dressed as one.
 // Foundation already resets a button's padding, border and background, which
