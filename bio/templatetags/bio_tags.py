@@ -91,6 +91,8 @@ def flag_icon(code, size='small'):
     try:
         name = bio.flags.FLAG_DATA[code]
     except KeyError:
+        # An unknown code shows no flag rather than failing the page.
+        name = ''
         src = None
     else:
         n = '24' if size == 'small' else '64'
