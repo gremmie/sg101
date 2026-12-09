@@ -14,7 +14,6 @@ class SharedTagsTestCase(TestCase):
     TAGS = [
         ('contest_tags', 'latest_contests_block',
          'contests/v3/latest_contests_block_tag.html'),
-        ('core_tags', 'birthday_block', 'core/v3/birthday_block.html'),
         ('countdown_tags', 'countdown_events', 'countdown/v3/countdown_tag.html'),
         ('donations_tags', 'monthly_goal', 'donations/v3/monthly_goal_tag.html'),
         ('messages_tags', 'unread_messages',

@@ -89,7 +89,7 @@ class TagQueryCountTests(TagTestCase):
     """The point of the move was deleting round trips, so the counts are pinned.
 
     These count queries against `news_story` rather than whole pages. The pages
-    also render a sidebar of countdowns, polls and birthdays whose queries are
+    also render a sidebar of countdowns, polls and donations whose queries are
     cached, so a whole-page count depends on which test ran first and warmed the
     cache -- it passes for the wrong reason. The claim being made here is about
     what the tag data costs, and that is what is counted.

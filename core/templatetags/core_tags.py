@@ -2,7 +2,6 @@
 Miscellaneous/utility template tags.
 
 """
-import collections
 import datetime
 import glob
 import os
@@ -17,7 +16,6 @@ from django.utils import timezone
 import repoze.timeago
 
 from core.whos_online import get_users_online, get_visitors_online, get_stats
-from bio.models import UserProfile
 
 
 register = template.Library()
@@ -133,47 +131,6 @@ def elapsed(timestamp):
                 datetime.timezone.utc).replace(tzinfo=None)
     return repoze.timeago.get_elapsed(timestamp)
 elapsed.is_safe = True
-
-
-class Birthday(object):
-    """
-    A simple named tuple-type class for birthdays.
-    This class was created to make things easier in the template.
-
-    """
-    day = None
-    profiles = []
-
-    def __init__(self, day, profiles=None):
-        self.day = day
-        self.profiles = profiles if profiles else []
-
-
-@register.simple_tag(takes_context=True)
-def birthday_block(context):
-    """
-    A template tag to display all the users who have birthdays this month.
-    """
-    # localdate() reads the date in TIME_ZONE. date.today() read it off the
-    # process clock, which agrees only because Django exports TIME_ZONE to $TZ
-    # when it loads settings -- a side effect to lean on, not a guarantee.
-    today = timezone.localdate()
-    profiles = list(UserProfile.objects
-                    .filter(birthday__month=today.month)
-                    .select_related('user'))
-
-    days = collections.defaultdict(list)
-    for profile in profiles:
-        days[profile.birthday.day].append(profile)
-
-    birthdays = [Birthday(day, profiles) for day, profiles in days.items()]
-    birthdays.sort(key=lambda b: b.day)
-
-    context['birthdays'] = birthdays
-    context['today'] = today
-
-    t = template.loader.get_template('core/v3/birthday_block.html')
-    return t.render(context.flatten())
 
 
 class EncodeParamsNode(template.Node):
