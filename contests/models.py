@@ -5,6 +5,10 @@ Models for the contest application.
 import random
 
 from django.contrib.auth.models import User
+from django.core.cache import cache
+from django.core.cache.utils import make_template_fragment_key
+from django.db.models.signals import post_delete, post_save
+from django.dispatch import receiver
 from django.urls import reverse
 from django.db import models
 from django.utils import timezone
@@ -112,3 +116,11 @@ class Contest(models.Model):
             'og:url': self.get_absolute_url(),
             'og:description': self.meta_description,
         }
+
+
+@receiver(post_save, sender=Contest)
+@receiver(post_delete, sender=Contest)
+def clear_contests_block(sender, **kwargs):
+    """Drop the cached sidebar contests block, so an edit in the admin shows at
+    once."""
+    cache.delete(make_template_fragment_key('contests_block_v3'))

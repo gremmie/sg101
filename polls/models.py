@@ -4,6 +4,10 @@ Models for the Polls application.
 """
 
 from django.contrib.auth.models import User
+from django.core.cache import cache
+from django.core.cache.utils import make_template_fragment_key
+from django.db.models.signals import post_delete, post_save
+from django.dispatch import receiver
 from django.urls import reverse
 from django.db import models
 from django.db.models import Q
@@ -96,3 +100,10 @@ class Choice(models.Model):
 
     def __str__(self):
         return self.choice
+
+
+@receiver(post_save, sender=Poll)
+@receiver(post_delete, sender=Poll)
+def clear_poll_block(sender, **kwargs):
+    """Drop the cached sidebar poll block, so an edit in the admin shows at once."""
+    cache.delete(make_template_fragment_key('poll_block_v3'))

@@ -1,3 +1,7 @@
+from django.core.cache import cache
+from django.core.cache.utils import make_template_fragment_key
+from django.db.models.signals import post_delete, post_save
+from django.dispatch import receiver
 from django.db import models
 
 
@@ -24,3 +28,10 @@ class Event(models.Model):
 
     class Meta:
         ordering = ['event_date']
+
+
+@receiver(post_save, sender=Event)
+@receiver(post_delete, sender=Event)
+def clear_countdown(sender, **kwargs):
+    """Drop the cached header countdown, so an edit in the admin shows at once."""
+    cache.delete(make_template_fragment_key('countdown_v3'))

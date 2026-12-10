@@ -6,6 +6,10 @@ from zoneinfo import ZoneInfo
 
 from django.db import models
 from django.contrib.auth.models import User
+from django.core.cache import cache
+from django.core.cache.utils import make_template_fragment_key
+from django.db.models.signals import post_delete, post_save
+from django.dispatch import receiver
 from django.conf import settings
 from django.db.models import Sum
 from django.db.models.functions import ExtractMonth, ExtractYear
@@ -153,3 +157,10 @@ class Donation(models.Model):
             return name.strip()
         return settings.DONATIONS_ANON_NAME
 
+
+@receiver(post_save, sender=Donation)
+@receiver(post_delete, sender=Donation)
+def clear_donation_blocks(sender, **kwargs):
+    """Drop the cached monthly goal and top donors, so a donation shows at once."""
+    cache.delete_many([make_template_fragment_key('donations_block_v3'),
+                       make_template_fragment_key('top_donors_tag')])

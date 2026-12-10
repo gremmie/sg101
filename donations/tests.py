@@ -12,6 +12,7 @@ from unittest.mock import Mock, patch
 
 from django.contrib.auth.models import User
 from django.core import mail
+from django.core.cache import cache
 from django.core.management import call_command
 from django.apps import apps as global_apps
 from django.db import connection
@@ -638,3 +639,38 @@ class BackfillReverseTestCase(TestCase):
         self._reverse()
         donation.refresh_from_db()
         self.assertEqual(donation.payment_date, original)
+
+
+class DonationBlocksCacheTestCase(TestCase):
+    """The cached monthly-goal and top-donors blocks follow new donations."""
+    fixtures = ['badges']
+
+    def setUp(self):
+        cache.clear()
+        self.addCleanup(cache.clear)
+        self.user = User.objects.create_user('big_donor', '', 'password')
+
+    def get_page(self):
+        return self.client.get(reverse('donations-index'))
+
+    def donate(self):
+        return Donation.objects.create(
+            user=self.user, txn_id='1', txn_type='web_accept',
+            mc_gross=settings.DONATIONS_GOAL, mc_fee=Decimal('0.00'),
+            payment_date=timezone.now())
+
+    def test_a_new_donation_moves_the_goal_at_once(self):
+        self.assertContains(self.get_page(), '<strong>0%</strong>', html=True)
+        self.donate()
+        self.assertContains(self.get_page(), '<strong>100%</strong>', html=True)
+
+    def test_a_new_donor_is_listed_at_once(self):
+        self.assertContains(self.get_page(), 'No donation data available')
+        self.donate()
+        self.assertNotContains(self.get_page(), 'No donation data available')
+
+    def test_a_deleted_donation_moves_the_goal_at_once(self):
+        donation = self.donate()
+        self.assertContains(self.get_page(), '<strong>100%</strong>', html=True)
+        donation.delete()
+        self.assertContains(self.get_page(), '<strong>0%</strong>', html=True)
