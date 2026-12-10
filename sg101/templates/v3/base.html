@@ -6,6 +6,7 @@
 {% load core_tags %}
 {% load countdown_tags %}
 {% load donations_tags %}
+{% load gcalendar_tags %}
 {% load messages_tags %}
 {% load poll_tags %}
 {% load potd_tags %}
@@ -193,6 +194,9 @@
    <div class="medium-3 columns show-for-medium">
       {% cache 300 potd_block_v3 %}
          {% photo_of_the_day %}
+      {% endcache %}
+      {% cache 3600 calendar_block_v3 %}
+         {% upcoming_events_block %}
       {% endcache %}
       {% cache 3600 poll_block_v3 %}
          {% latest_poll_block %}

@@ -1,0 +1,13 @@
+<div class="side-block-v3">
+   <div class="text-center">
+      <h5><i class="fi-calendar"></i> Upcoming Events <i class="fi-calendar"></i></h5>
+   </div>
+   <ul>
+      {% for event in events %}
+      <li><strong>{{ event.start_date|date:"M j" }}</strong> <a href="{% url 'gcalendar-index' %}" title="{{ event.what }}">{{ event.what|truncatechars:41 }}</a></li>
+      {% empty %}
+      <li>No upcoming events at this time.</li>
+      {% endfor %}
+   </ul>
+   <p class="text-center"><a href="{% url 'gcalendar-index' %}">Check out upcoming gigs on our calendar!</a></p>
+</div>

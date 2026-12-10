@@ -2,8 +2,12 @@
 Models for the gcalendar application.
 
 """
+from django.core.cache import cache
+from django.core.cache.utils import make_template_fragment_key
 from django.db import models
 from django.db.models import Q
+from django.db.models.signals import post_delete, post_save
+from django.dispatch import receiver
 from django.contrib.auth.models import User
 from django.utils.html import format_html
 
@@ -121,3 +125,10 @@ class Event(models.Model):
 
             self.create_forum_thread = False
             self.save()
+
+
+@receiver(post_save, sender=Event)
+@receiver(post_delete, sender=Event)
+def clear_calendar_block(sender, **kwargs):
+    """Drop the cached sidebar events block, so a change shows at once."""
+    cache.delete(make_template_fragment_key('calendar_block_v3'))
