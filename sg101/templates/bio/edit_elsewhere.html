@@ -39,14 +39,18 @@
 <legend>Add a Social Network</legend>
     {{ sn_form.as_p }}
     <div class="primary callout">
-       <p>Choose a social network and enter your user ID or username in the boxes, above.<p>
-       <p>
-       <i class="fi-social-facebook size-36"></i>
-       For Facebook, open your profile or page and copy the part of its address after
-       <em>facebook.com/</em>. For <em>https://www.facebook.com/jimmy.strings</em>, enter
-       <em>jimmy.strings</em>. If the address ends in <em>profile.php?id=</em> and a number,
-       enter just the number.
-       </p>
+       <p>Choose a social network and enter your user ID or username in the boxes, above.</p>
+       <div class="media-object">
+          <div class="media-object-section">
+             <i class="fi-social-facebook size-36 media-object-icon"></i>
+          </div>
+          <div class="media-object-section">
+             For Facebook, open your profile or page and copy the part of its address after
+             <code>facebook.com/</code>. For <code>https://www.facebook.com/jimmy.strings</code>,
+             enter <code>jimmy.strings</code>. If the address ends in <code>profile.php?id=</code>
+             and a number, enter just the number.
+          </div>
+       </div>
     </div>
     <p><input type="submit" name="sn-form" value="Add Social Network" class="button" /></p>
 </fieldset>

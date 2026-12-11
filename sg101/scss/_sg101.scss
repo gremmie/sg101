@@ -90,6 +90,13 @@ h2 {
 .size-60 { font-size: rem-calc(60); }
 .size-72 { font-size: rem-calc(72); }
 
+// An icon in its own media-object column. Inline, it sits in a line box sized
+// by its font, so its top falls below the first line of the text beside it.
+.media-object-icon {
+  display: block;
+  line-height: 1;
+}
+
 .tag-1 { font-size: rem-calc(12); }
 .tag-2 { font-size: rem-calc(16); }
 .tag-3 { font-size: rem-calc(20); }
