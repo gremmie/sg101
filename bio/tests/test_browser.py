@@ -5,6 +5,11 @@ from django.urls import reverse
 from playwright.sync_api import expect
 
 from core.tests.browser import BrowserTestCase
+from elsewhere.models import InstantMessenger
+from elsewhere.models import InstantMessengerProfile
+from elsewhere.models import SocialNetwork
+from elsewhere.models import SocialNetworkProfile
+from elsewhere.models import WebsiteProfile
 
 
 # An allowed image host with https is returned as-is, without a fetch.
@@ -196,6 +201,77 @@ class ViewProfileBrowserTestCase(BrowserTestCase):
         self.page.goto(self.live_server_url +
                        reverse('bio-view_profile', args=[subject.username]))
         for width in (640, 768, 1023):
+            with self.subTest(width=width):
+                self.page.set_viewport_size({'width': width, 'height': 800})
+                self.page.reload()
+                self.assertLessEqual(self.page.evaluate(
+                    'document.documentElement.scrollWidth - window.innerWidth'), 0)
+
+
+class EditElsewhereBrowserTestCase(BrowserTestCase):
+    """The elsewhere links page: trash buttons beside each entry, and a fit on phones."""
+
+    def setUp(self):
+        super().setUp()
+        # The network list is cached; a stale one would hide the entries.
+        cache.clear()
+        self.addCleanup(cache.clear)
+        # A live-server test empties every table between tests, the networks
+        # the migrations seeded included, and an entry whose network is gone
+        # is not listed.
+        SocialNetwork.objects.get_or_create(slug='youtube', defaults={
+            'name': 'YouTube', 'url': 'https://www.youtube.com/user/%s',
+            'identifier': 'Username', 'icon': 'youtube.png'})
+        InstantMessenger.objects.get_or_create(slug='aim', defaults={
+            'name': 'AIM', 'url': 'aim:goim?screenname=%s',
+            'identifier': '', 'icon': 'aim.png'})
+        self.user = User.objects.create_user('pjmoto', '', 'pw')
+        SocialNetworkProfile.objects.create(user=self.user, network_id='youtube',
+                                            username='pjmoto')
+        InstantMessengerProfile.objects.create(user=self.user, network_id='aim',
+                                               username='pjmoto')
+        WebsiteProfile.objects.create(user=self.user, name='Moto Site',
+                                      url='https://example.com/pjmoto')
+        self.login(self.user)
+        self.page.goto(self.live_server_url + reverse('bio-edit_elsewhere'))
+
+    def delete(self, name):
+        button = self.page.get_by_role('button', name='Delete {} link'.format(name))
+        with self.page.expect_navigation():
+            button.click()
+
+    def test_the_trash_button_deletes_a_social_network(self):
+        self.delete('YouTube')
+
+        self.assertFalse(self.user.social_network_profiles.exists())
+        self.assertTrue(self.user.website_profiles.exists())
+
+    def test_the_trash_button_deletes_a_messenger(self):
+        self.delete('AIM')
+
+        self.assertFalse(self.user.instant_messenger_profiles.exists())
+
+    def test_the_trash_button_deletes_a_website(self):
+        self.delete('Moto Site')
+
+        self.assertFalse(self.user.website_profiles.exists())
+        self.assertTrue(self.user.social_network_profiles.exists())
+
+    def test_the_trash_button_sits_on_the_line_of_its_link(self):
+        for link, name in (('YouTube', 'YouTube'), ('pjmoto', 'AIM'),
+                           ('Moto Site', 'Moto Site')):
+            with self.subTest(name=name):
+                link_box = self.page.get_by_role('link', name=link, exact=True).bounding_box()
+                button_box = self.page.get_by_role(
+                    'button', name='Delete {} link'.format(name)).bounding_box()
+                link_middle = link_box['y'] + link_box['height'] / 2
+                self.assertLess(button_box['y'], link_middle)
+                self.assertGreater(button_box['y'] + button_box['height'], link_middle)
+                self.assertGreater(button_box['x'], link_box['x'] + link_box['width'])
+
+    def test_the_page_fits_a_phone(self):
+        # The help's addresses are code, which does not wrap on its own.
+        for width in (320, 400):
             with self.subTest(width=width):
                 self.page.set_viewport_size({'width': width, 'height': 800})
                 self.page.reload()

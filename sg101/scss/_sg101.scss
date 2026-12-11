@@ -680,6 +680,44 @@ $post-colors: (
    }
 }
 
+// The entries on the elsewhere links page: an icon, a link and a trash
+// button that deletes the entry, all on one line. The button is grey until
+// pointed at, like the forum's post tools, and red when it is. The trash
+// stands on the text's baseline at about cap height; centred, and larger, it
+// hung below the text. Foundation centres images, which puts these a little
+// below the middle of the capitals, so they are raised to meet it.
+.elsewhere-list li {
+   margin-bottom: 0.25rem;
+}
+
+.elsewhere-list img {
+   vertical-align: -0.15em;
+}
+
+// The addresses in the help are code, which does not wrap on its own, and the
+// longest is wider than a phone.
+.elsewhere-help code {
+   overflow-wrap: anywhere;
+}
+
+.elsewhere-delete-form {
+   display: inline;
+}
+
+.elsewhere-delete {
+   margin-left: 0.5rem;
+   padding: 0.25rem;
+   font-size: 1rem;
+   line-height: 1;
+   color: #767676;
+   cursor: pointer;
+
+   &:hover,
+   &:focus-visible {
+      color: $alert-color;
+   }
+}
+
 .forum-post-stranger-tools {
    flex-basis: 100%;
    text-align: right;
