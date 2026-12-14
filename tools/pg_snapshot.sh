@@ -47,6 +47,42 @@ pg() { docker compose exec -T "$SERVICE" "$@"; }
 
 usage() { sed -n '3,26p' "$0" | sed 's/^# \{0,1\}//'; exit 1; }
 
+# Run pg_restore with the given arguments, keeping its output. Returns its exit
+# status, having printed its errors if there were any.
+#
+# --exit-on-error is not used. Without it, pg_restore goes on past a failed
+# statement and exits non-zero at the end, so the report lists every error
+# rather than only the first. A successful --clean --if-exists restore prints nothing,
+# so anything it does print is worth reading.
+run_pg_restore() {
+    local log status=0
+    log=$(mktemp "${TMPDIR:-/tmp}/pg_restore.XXXXXX")
+    pg pg_restore "$@" >"$log" 2>&1 || status=$?
+    if [ "$status" -ne 0 ]; then
+        echo >&2
+        echo "pg_restore FAILED (exit $status):" >&2
+        grep -E '^pg_restore: (error|warning):' "$log" | head -20 >&2 || true
+        echo "full output: $log" >&2
+        echo >&2
+    else
+        rm -f "$log"
+    fi
+    return "$status"
+}
+
+# Tables in the database that the dump does not have. --clean drops only what
+# the dump contains, so these survive a restore, and if one has a foreign key
+# into a table the dump replaces, it blocks that table's drop. An app removed
+# from the code but never migrated to zero here leaves exactly this. Both reads
+# take stdin from /dev/null: docker compose exec would otherwise consume the
+# answer to the confirmation prompt that follows.
+tables_not_in_dump() {
+    comm -23 \
+        <(pg psql -U "$DB_USER" -d "$DB_NAME" -Atc \
+            "select tablename from pg_tables where schemaname = 'public'" </dev/null | sort) \
+        <(pg pg_restore -l "/snapshots/$1" </dev/null | awk '$4 == "TABLE" && $5 == "public" { print $6 }' | sort)
+}
+
 case "${1:-}" in
 
 dump)
@@ -73,6 +109,16 @@ restore)
     base=$(basename "$file")
     [ -f "$SNAPSHOT_DIR/$base" ] || { echo "no such snapshot: $SNAPSHOT_DIR/$base" >&2; exit 1; }
 
+    extra=$(tables_not_in_dump "$base")
+    if [ -n "$extra" ]; then
+        echo "WARNING: these tables are in '$DB_NAME' but not in $base:"
+        echo "$extra" | sed 's/^/    /'
+        echo "The restore leaves them in place. If any has a foreign key into a table"
+        echo "the dump replaces, it blocks that table's drop and the restore fails."
+        echo "Drop them first (e.g. 'manage.py migrate <app> zero') unless you need them."
+        echo
+    fi
+
     echo "This REPLACES the whole '$DB_NAME' database with $base."
     echo "Everything in it now is lost, including anything created since that snapshot."
     printf 'Type the database name to confirm: '
@@ -86,14 +132,20 @@ restore)
 
     echo "restoring $base"
     # --clean --if-exists drops each object before recreating it, so this is a
-    # replacement rather than a merge. Ordinary restores print notices about
-    # objects that did not exist; --exit-on-error is deliberately not used.
-    pg pg_restore -U "$DB_USER" -d "$DB_NAME" --clean --if-exists \
-        --no-owner --no-privileges "/snapshots/$base" || true
+    # replacement rather than a merge.
+    status=0
+    run_pg_restore -U "$DB_USER" -d "$DB_NAME" --clean --if-exists \
+        --no-owner --no-privileges "/snapshots/$base" || status=$?
 
+    # Started either way, so a failure leaves the stack as it was found.
     # shellcheck disable=SC2086
     docker compose start $APP_SERVICES >/dev/null
     echo "started $APP_SERVICES"
+    if [ "$status" -ne 0 ]; then
+        echo "The restore did NOT complete: '$DB_NAME' is a mix of old and new rows." >&2
+        echo "Fix the errors above and restore again." >&2
+        exit 1
+    fi
     echo
     echo "the search index was not in the dump -- rebuild it now:"
     echo "  docker compose exec web python manage.py reindex_search"
@@ -113,8 +165,11 @@ scratch)
     echo "rebuilding $SCRATCH_DB from $base"
     pg psql -U "$DB_USER" -d postgres -q -c "drop database if exists $SCRATCH_DB"
     pg psql -U "$DB_USER" -d postgres -q -c "create database $SCRATCH_DB"
-    pg pg_restore -U "$DB_USER" -d "$SCRATCH_DB" --no-owner --no-privileges \
-        "${tables[@]}" "/snapshots/$base" || true
+    run_pg_restore -U "$DB_USER" -d "$SCRATCH_DB" --no-owner --no-privileges \
+        ${tables[@]+"${tables[@]}"} "/snapshots/$base" || {
+        echo "'$SCRATCH_DB' is incomplete; fix the errors above and run scratch again." >&2
+        exit 1
+    }
 
     echo
     echo "restored into '$SCRATCH_DB', alongside '$DB_NAME' and untouched by it."

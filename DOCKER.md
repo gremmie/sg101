@@ -226,6 +226,13 @@ This replaces the database, so it asks you to type its name first. It stops
 connections block the drops — and starts them again afterwards. A full round
 trip is about a minute, plus the index rebuild.
 
+**A failed restore says so and exits non-zero**, printing `pg_restore`'s errors.
+The database is then a mix of old and new rows. Before the prompt, it warns
+about tables in the database that the dump lacks. `--clean` leaves them in
+place, and one with a foreign key into a table the dump replaces blocks that
+table's drop. An app whose code was removed but whose tables were never migrated
+away in dev leaves exactly this behind (`migrate <app> zero`, or drop them).
+
 ### Restoring part of it
 
 Usually what you want is some rows back, not the database back. Restore into a
