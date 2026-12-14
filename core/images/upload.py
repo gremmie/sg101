@@ -49,6 +49,17 @@ def process_upload(user, filename):
     return (url, thumb_url)
 
 
+def exceeds(size, limit):
+    """True if either side of a (width, height) size is over the limit's.
+
+    Not size > limit: tuples compare lexicographically, which would look only
+    at the widths unless they were equal.
+    """
+    width, height = size
+    max_width, max_height = limit
+    return width > max_width or height > max_height
+
+
 def make_key():
     """Generate a random key suitable for a filename"""
     return b64encode(uuid.uuid4().bytes, b'-_').rstrip(b'=').decode('ascii')
@@ -94,7 +105,7 @@ def upload(filename, bucket, metadata=None, new_size=None, thumb_size=None):
     # Resize image if necessary
     if new_size:
         image = Image.open(filename)
-        if image.size > new_size:
+        if exceeds(image.size, new_size):
             logger.debug('Resizing from {} to {}'.format(image.size, new_size))
             image.thumbnail(new_size, Image.Resampling.LANCZOS)
             image.save(filename)
@@ -136,7 +147,7 @@ def _process_local_upload(filename, new_size=None, thumb_size=None):
     # Resize image if necessary
     if new_size:
         image = Image.open(filename)
-        if image.size > new_size:
+        if exceeds(image.size, new_size):
             logger.debug('Resizing from {} to {}'.format(image.size, new_size))
             image.thumbnail(new_size, Image.Resampling.LANCZOS)
             image.save(filename)

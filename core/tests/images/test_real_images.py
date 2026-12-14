@@ -16,7 +16,7 @@ from io import BytesIO
 from django.test import TestCase, override_settings
 from PIL import Image
 
-from core.images.upload import process_upload
+from core.images.upload import process_upload, upload
 from core.images.utils import downscale_image_square, orient_image, parse_image
 from core.tests.images.imagemakers import (gif_bytes, jpeg_bytes, opened,
                                            oriented_jpeg_bytes, png_bytes)
@@ -81,6 +81,14 @@ class DownscaleRealImageTestCase(unittest.TestCase):
         source = opened(jpeg_bytes(size=(50, 50)))
 
         self.assertIs(downscale_image_square(source, 100), source)
+
+
+def _flat_jpeg_bytes(size):
+    """A single-colour JPEG. Built without a per-pixel loop, so a tall one is
+    cheap; these tests look only at its dimensions."""
+    out = BytesIO()
+    Image.new('RGB', size, (200, 120, 40)).save(out, 'JPEG')
+    return out.getvalue()
 
 
 class ProcessUploadRealImageTestCase(TestCase):
@@ -160,6 +168,75 @@ class ProcessUploadRealImageTestCase(TestCase):
         # than it is wide -- the landscape source was 1000x800.
         for image in images:
             self.assertGreater(image.size[1], image.size[0])
+
+    # An upload is resized when either side is over USER_PHOTOS_MAX_SIZE.
+    # Comparing the (width, height) tuples would count only the width, since
+    # tuples compare lexicographically, and keep a tall, narrow image whole.
+
+    def _full_size(self, images):
+        return max((i.size for i in images), key=lambda s: s[0] * s[1])
+
+    def test_tall_narrow_image_is_resized(self):
+        url, thumb_url, images = self._upload(
+            'tall.jpg', _flat_jpeg_bytes((600, 5000)))
+
+        width, height = self._full_size(images)
+        self.assertEqual(height, 720)
+        self.assertLess(width, 100)
+
+    def test_image_that_fits_is_left_as_uploaded(self):
+        """Not re-saved: that would recompress a JPEG for nothing.
+
+        jpeg_bytes() saves at quality 92, so a re-save at PIL's default
+        changes the bytes. A JPEG PIL wrote with its defaults would not show
+        it, since re-encoding one comes out byte for byte the same.
+        """
+        data = jpeg_bytes(size=(500, 400))
+        url, thumb_url, images = self._upload('small.jpg', data)
+
+        name = url.rsplit('/', 1)[1]
+        path = os.path.join(self.media_root, self.upload_dir, name)
+        with open(path, 'rb') as f:
+            self.assertEqual(f.read(), data)
+
+
+class _RecordingBucket(object):
+    """Stands in for core.s3.S3Bucket, noting the size of what is uploaded."""
+
+    def __init__(self):
+        self.sizes = {}
+
+    def upload_from_filename(self, key, filename, metadata):
+        with Image.open(filename) as image:
+            self.sizes['image'] = image.size
+        return 'https://bucket.example/' + key
+
+    def upload_from_string(self, key, data, metadata):
+        with Image.open(BytesIO(data)) as image:
+            self.sizes['thumb'] = image.size
+        return 'https://bucket.example/' + key
+
+
+class UploadToS3RealImageTestCase(unittest.TestCase):
+    """upload(), the S3 path, has its own copy of the resize test."""
+
+    def setUp(self):
+        self.source_dir = tempfile.mkdtemp()
+
+    def tearDown(self):
+        shutil.rmtree(self.source_dir, ignore_errors=True)
+
+    def test_tall_narrow_image_is_resized(self):
+        path = os.path.join(self.source_dir, 'tall.jpg')
+        with open(path, 'wb') as f:
+            f.write(_flat_jpeg_bytes((600, 5000)))
+        bucket = _RecordingBucket()
+
+        upload(path, bucket=bucket, new_size=(660, 720), thumb_size=(120, 120))
+
+        width, height = bucket.sizes['image']
+        self.assertEqual(height, 720)
+        self.assertLess(width, 100)
 
 
 class FormatAfterScalingTestCase(unittest.TestCase):
