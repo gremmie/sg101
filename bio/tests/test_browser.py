@@ -43,8 +43,7 @@ class EditProfilePostBoxTestCase(BrowserTestCase):
         editor.locator('.editor-hot-link').click()
         self.page.locator('#hot-link-form input[name="url"]').fill(HOT_LINK_URL)
         self.page.locator('#hot-link-form-submit').click()
-        # The callout starts out hidden, already holding the success text.
-        expect(self.page.locator('#hot-link-status')).to_be_visible()
+        expect(self.page.locator('#hot-link-modal')).to_be_hidden()
 
     def test_a_code_in_flight_goes_into_the_box_its_upload_began_from(self):
         """Opening the modal from another box makes that one active; the upload

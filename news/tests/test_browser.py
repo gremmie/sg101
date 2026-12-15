@@ -22,9 +22,6 @@ from smiley.models import Smiley
 # An allowed image host with https is returned as-is, without a fetch.
 HOT_LINK_URL = 'https://surfguitar101.com/static/img/test.jpg'
 
-# The status callouts start out hidden, holding the success text, so a test
-# asserts one is visible before reading what it says.
-
 # Where the caret sits in CARET_TEXT, and what an image inserted there on its
 # own line should leave around it.
 CARET_TEXT = 'first\nsecond'
@@ -140,7 +137,7 @@ class SubmitPostBoxTestCase(BrowserTestCase):
         self.page.locator('#hot-link-form input[name="url"]').fill(HOT_LINK_URL)
         self.page.locator('#hot-link-form-submit').click()
 
-        expect(self.page.locator('#hot-link-status')).to_be_visible()
+        expect(self.page.locator('#hot-link-modal')).to_be_hidden()
         expect(self.textarea).to_have_value(
             'first\nsecond\n![image]({})'.format(HOT_LINK_URL))
 
@@ -151,9 +148,7 @@ class SubmitPostBoxTestCase(BrowserTestCase):
         self.page.locator('#hot-link-form input[name="url"]').fill(HOT_LINK_URL)
         self.page.locator('#hot-link-form-submit').click()
 
-        status = self.page.locator('#hot-link-status')
-        expect(status).to_be_visible()
-        expect(status).to_contain_text('Success')
+        expect(self.page.locator('#hot-link-modal')).to_be_hidden()
         expect(self.textarea).to_have_value(
             'first\n![image]({})\nsecond'.format(HOT_LINK_URL))
 
@@ -165,11 +160,158 @@ class SubmitPostBoxTestCase(BrowserTestCase):
         address.fill(HOT_LINK_URL)
         address.press('Enter')
 
-        expect(self.page.locator('#hot-link-modal')).to_be_visible()
-        status = self.page.locator('#hot-link-status')
-        expect(status).to_be_visible()
-        expect(status).to_contain_text('Success')
+        expect(self.page.locator('#hot-link-modal')).to_be_hidden()
         expect(self.textarea).to_have_value('![image]({})'.format(HOT_LINK_URL))
+
+
+class SubmitHotLinkTestCase(BrowserTestCase):
+    """The hot-link modal: Hot-Link needs an address, and an image code that
+    lands closes the modal."""
+
+    def setUp(self):
+        super().setUp()
+        self.login(User.objects.create_user('pjmoto', '', 'pw'))
+        self.page.goto(self.live_server_url + reverse('news-submit'))
+        self.textarea = self.page.locator('.v3-editor textarea')
+        self.modal = self.page.locator('#hot-link-modal')
+        self.address = self.modal.locator('input[name="url"]')
+        self.submit = self.modal.locator('#hot-link-form-submit')
+        self.status = self.modal.locator('#hot-link-status')
+        self.endpoint = reverse('user_photos-hotlink')
+        self.open_modal()
+
+    def open_modal(self):
+        self.page.locator('a.editor-hot-link').click()
+        expect(self.modal).to_be_visible()
+
+    def close_modal(self):
+        self.modal.get_by_role('button', name='Close modal').last.click()
+        expect(self.modal).to_be_hidden()
+
+    def hold_requests(self):
+        held = []
+        self.page.route('**' + self.endpoint, lambda route: held.append(route))
+        return held
+
+    def wait_for_held(self, held):
+        for _ in range(50):
+            if held:
+                return
+            self.page.wait_for_timeout(100)
+        self.fail('No hot-link request was sent.')
+
+    def refuse(self, message):
+        self.page.route('**' + self.endpoint, lambda route: route.fulfill(
+            status=400, json={'error_msg': message, 'url': ''}))
+
+    def test_hot_link_is_disabled_until_an_address_is_entered(self):
+        expect(self.submit).to_be_disabled()
+        expect(self.submit).to_have_class(re.compile(r'\bdisabled\b'))
+
+        self.address.fill(HOT_LINK_URL)
+
+        expect(self.submit).to_be_enabled()
+        expect(self.submit).not_to_have_class(re.compile(r'\bdisabled\b'))
+
+    def test_clearing_the_address_disables_hot_link(self):
+        self.address.fill(HOT_LINK_URL)
+        expect(self.submit).to_be_enabled()
+
+        self.address.fill('')
+
+        expect(self.submit).to_be_disabled()
+
+    def test_enter_in_an_empty_address_sends_nothing(self):
+        sent = []
+        self.page.on('request', lambda request: sent.append(request)
+                     if request.url.endswith(self.endpoint) else None)
+        self.address.press('Enter')
+        self.page.wait_for_timeout(300)
+        expect(self.modal).to_be_visible()
+        expect(self.status).to_be_hidden()
+        self.assertEqual(sent, [])
+
+    def test_a_code_that_lands_closes_the_modal(self):
+        self.address.fill(HOT_LINK_URL)
+        self.submit.click()
+
+        expect(self.modal).to_be_hidden()
+        expect(self.textarea).to_have_value('![image]({})'.format(HOT_LINK_URL))
+
+    def test_after_a_code_lands_the_modal_reopens_empty(self):
+        self.address.fill(HOT_LINK_URL)
+        self.submit.click()
+        expect(self.modal).to_be_hidden()
+
+        self.open_modal()
+
+        expect(self.address).to_have_value('')
+        expect(self.status).to_be_hidden()
+        expect(self.submit).to_be_disabled()
+        expect(self.submit).to_have_value('Hot-Link')
+
+    def test_a_refusal_stays_open_says_why_and_keeps_the_address(self):
+        self.refuse('That is not an image.')
+        self.address.fill(HOT_LINK_URL)
+
+        self.submit.click()
+
+        expect(self.status).to_be_visible()
+        expect(self.status).to_have_text('That is not an image.')
+        expect(self.status).to_have_class(re.compile(r'\balert\b'))
+        expect(self.modal).to_be_visible()
+        expect(self.address).to_have_value(HOT_LINK_URL)
+        expect(self.submit).to_be_enabled()
+        expect(self.submit).to_have_value('Hot-Link')
+        expect(self.textarea).to_have_value('')
+
+    def test_hot_link_is_disabled_while_the_image_is_retrieved(self):
+        held = self.hold_requests()
+        self.address.fill(HOT_LINK_URL)
+        self.submit.click()
+        self.wait_for_held(held)
+
+        expect(self.submit).to_be_disabled()
+        expect(self.submit).to_have_value('Retrieving...')
+
+        held[0].continue_()
+        expect(self.modal).to_be_hidden()
+
+    def test_closing_during_a_request_still_inserts_the_code(self):
+        held = self.hold_requests()
+        self.address.fill(HOT_LINK_URL)
+        self.submit.click()
+        self.wait_for_held(held)
+        self.close_modal()
+
+        held[0].continue_()
+
+        expect(self.textarea).to_have_value('![image]({})'.format(HOT_LINK_URL))
+        expect(self.modal).to_be_hidden()
+        self.open_modal()
+        expect(self.address).to_have_value('')
+        expect(self.status).to_be_hidden()
+        expect(self.submit).to_be_disabled()
+
+    def test_a_modal_reopened_during_a_request_stays_open_when_it_lands(self):
+        held = self.hold_requests()
+        self.address.fill(HOT_LINK_URL)
+        self.submit.click()
+        self.wait_for_held(held)
+        self.close_modal()
+        self.open_modal()
+        # The member has started on the next image.
+        self.address.fill('https://surfguitar101.com/static/img/next.jpg')
+
+        held[0].continue_()
+
+        expect(self.textarea).to_have_value('![image]({})'.format(HOT_LINK_URL))
+        expect(self.status).to_be_visible()
+        expect(self.status).to_have_class(re.compile(r'\bsuccess\b'))
+        expect(self.modal).to_be_visible()
+        expect(self.address).to_have_value(
+            'https://surfguitar101.com/static/img/next.jpg')
+        expect(self.submit).to_be_enabled()
 
 
 class LocalUploadTestCase(BrowserTestCase):
