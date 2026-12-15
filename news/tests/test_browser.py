@@ -230,9 +230,7 @@ class SubmitUploadTestCase(LocalUploadTestCase):
 
         self.upload(image)
 
-        status = self.page.locator('#photo-status')
-        expect(status).to_be_visible()
-        expect(status).to_have_text('1 of 1 added')
+        expect(self.page.locator('#upload-modal')).to_be_hidden()
         expect(self.textarea).to_have_value(IMAGE_AT_CARET)
 
     def test_a_file_that_is_not_an_image_says_why(self):
@@ -307,6 +305,26 @@ class SubmitUploadListTestCase(BrowserTestCase):
         self.assertEqual(self.input.get_attribute('accept'),
                          'image/jpeg,image/png,image/gif,image/webp')
         self.assertIsNotNone(self.input.get_attribute('multiple'))
+
+    def test_upload_is_disabled_until_an_image_is_chosen(self):
+        submit = self.modal.locator('#photo-upload-submit')
+        expect(submit).to_be_disabled()
+        expect(submit).to_have_class(re.compile(r'\bdisabled\b'))
+
+        self.choose(png('a.png'))
+
+        expect(submit).to_be_enabled()
+        expect(submit).not_to_have_class(re.compile(r'\bdisabled\b'))
+
+    def test_removing_the_last_image_disables_upload(self):
+        submit = self.modal.locator('#photo-upload-submit')
+        self.choose(png('a.png'), png('b.png'))
+        self.modal.get_by_role('button', name='Remove a.png').click()
+        expect(submit).to_be_enabled()
+
+        self.modal.get_by_role('button', name='Remove b.png').click()
+
+        expect(submit).to_be_disabled()
 
     def test_choices_add_up(self):
         self.choose(png('a.png'), png('b.png'))
@@ -530,10 +548,11 @@ class SubmitUploadQueueTestCase(LocalUploadTestCase):
                 colors.append(image.convert('RGB').getpixel((0, 0)))
         return colors
 
-    def test_upload_with_an_empty_list_asks_for_a_file(self):
-        self.submit.click()
-        expect(self.status).to_be_visible()
-        expect(self.status).to_have_text('Please choose a file to upload.')
+    def test_upload_with_an_empty_list_cannot_be_pressed(self):
+        expect(self.submit).to_be_disabled()
+        self.submit.click(force=True)
+        self.page.wait_for_timeout(300)
+        expect(self.status).to_be_hidden()
         self.assertEqual(self.sent, [])
 
     def test_codes_land_in_list_order_each_on_its_own_line(self):
@@ -544,16 +563,24 @@ class SubmitUploadQueueTestCase(LocalUploadTestCase):
 
         self.submit.click()
 
-        expect(self.status).to_be_visible()
-        expect(self.status).to_have_text('3 of 3 added')
-        expect(self.status).to_have_class(re.compile(r'\bsuccess\b'))
+        expect(self.modal).to_be_hidden()
         expect(self.textarea).to_have_value(re.compile(
             r'^first\n(!\[image\]\(\S+\)\n){3}second$'))
         self.assertEqual(self.colors_inserted(),
                          [(200, 0, 0), (0, 200, 0), (0, 0, 200)])
+
+    def test_after_every_image_lands_the_modal_reopens_empty(self):
+        self.choose(png('a.png'), png('b.png'))
+        self.submit.click()
+        expect(self.modal).to_be_hidden()
+
+        self.open_modal()
+
         expect(self.entries).to_have_count(0)
-        expect(self.submit).to_be_enabled()
+        expect(self.status).to_be_hidden()
+        expect(self.submit).to_be_disabled()
         expect(self.submit).to_have_value('Upload')
+        expect(self.choose_button).to_be_enabled()
 
     def test_a_failure_says_why_and_the_rest_go_on(self):
         self.choose(png('a.png', (200, 0, 0)), self.NOT_AN_IMAGE,
@@ -571,6 +598,9 @@ class SubmitUploadQueueTestCase(LocalUploadTestCase):
         expect(result).to_contain_text('Upload a valid image.')
         expect(self.remove_button('notes.jpg')).to_be_enabled()
         expect(self.choose_button).to_be_enabled()
+        expect(self.modal).to_be_visible()
+        expect(self.submit).to_be_enabled()
+        expect(self.submit).to_have_value('Upload')
 
     def test_one_request_at_a_time_with_the_controls_disabled(self):
         held = self.hold_uploads()
@@ -599,10 +629,7 @@ class SubmitUploadQueueTestCase(LocalUploadTestCase):
         expect(self.submit).to_be_disabled()
         held[2].continue_()
 
-        expect(self.status).to_have_text('3 of 3 added')
-        expect(self.submit).to_be_enabled()
-        expect(self.choose_button).to_be_enabled()
-        expect(self.input).to_be_enabled()
+        expect(self.modal).to_be_hidden()
 
     def spinner_animation(self, result):
         return result.evaluate(
@@ -663,7 +690,7 @@ class SubmitUploadQueueTestCase(LocalUploadTestCase):
 
         self.submit.click()
 
-        expect(self.status).to_have_text('2 of 2 added')
+        expect(self.modal).to_be_hidden()
         self.assertEqual(len(self.sent), 2)
 
     def test_a_waiting_file_removed_during_the_batch_is_not_sent(self):
@@ -680,7 +707,7 @@ class SubmitUploadQueueTestCase(LocalUploadTestCase):
         self.wait_for_held(held, 2)
         expect(self.submit).to_have_value('Uploading 2 of 2\u2026')
         held[1].continue_()
-        expect(self.status).to_have_text('2 of 2 added')
+        expect(self.modal).to_be_hidden()
         self.assertEqual(len(self.sent), 2)
 
     def test_a_failed_file_removed_is_not_sent_again(self):
@@ -693,10 +720,9 @@ class SubmitUploadQueueTestCase(LocalUploadTestCase):
         self.choose(png('new.png', (0, 200, 0)))
         self.submit.click()
 
-        expect(self.status).to_have_text('1 of 1 added')
+        expect(self.modal).to_be_hidden()
         self.assertEqual(len(self.sent), 2)
         self.assertEqual(self.colors_inserted(), [(0, 200, 0)])
-        expect(self.entries).to_have_count(0)
 
     def test_upload_again_retries_a_failed_file(self):
         self.page.route('**' + self.endpoint, lambda route: route.abort())
@@ -707,8 +733,7 @@ class SubmitUploadQueueTestCase(LocalUploadTestCase):
         self.page.unroute('**' + self.endpoint)
         self.submit.click()
 
-        expect(self.status).to_have_text('1 of 1 added')
-        expect(self.entries).to_have_count(0)
+        expect(self.modal).to_be_hidden()
         self.assertEqual(self.colors_inserted(), [(200, 0, 0)])
 
     def test_the_mark_of_a_failed_file_clears_when_it_is_retried(self):
@@ -785,7 +810,8 @@ class SubmitUploadQueueTestCase(LocalUploadTestCase):
         self.open_modal()
         expect(self.entries).to_have_count(0)
         expect(self.status).to_be_hidden()
-        expect(self.submit).to_be_enabled()
+        expect(self.submit).to_be_disabled()
+        expect(self.choose_button).to_be_enabled()
 
     def test_reopening_during_a_batch_stops_it_and_keeps_the_rest_listed(self):
         held = self.hold_uploads()
@@ -804,8 +830,26 @@ class SubmitUploadQueueTestCase(LocalUploadTestCase):
         held[0].continue_()
         expect(self.status).to_have_text('1 of 1 added')
         self.wait_for_held(held, 1)
+        # The member reopened it, so it is theirs: it stays open.
+        expect(self.modal).to_be_visible()
         self.assertEqual(self.names(), ['b.png', 'c.png'])
         expect(self.submit).to_be_enabled()
+
+    def test_a_reopened_modal_stays_open_when_its_last_file_lands(self):
+        held = self.hold_uploads()
+        self.choose(png('a.png', (200, 0, 0)))
+        self.submit.click()
+        self.wait_for_held(held, 1)
+        self.modal.get_by_role('button', name='Close modal').last.click()
+        expect(self.modal).to_be_hidden()
+        self.open_modal()
+
+        held[0].continue_()
+
+        expect(self.status).to_have_text('1 of 1 added')
+        expect(self.modal).to_be_visible()
+        expect(self.entries).to_have_count(0)
+        expect(self.submit).to_be_disabled()
         self.assertEqual(self.colors_inserted(), [(200, 0, 0)])
 
     def test_a_code_in_flight_goes_where_the_caret_has_moved_to(self):

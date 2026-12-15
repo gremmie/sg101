@@ -8,6 +8,10 @@
 // Upload sends the list one request at a time, in order, and each code goes
 // into the post as its image lands. Closing the modal stops what has not been
 // sent; the file in flight finishes, since the server may already have it.
+//
+// Upload can be pressed only while the list holds something. A batch where
+// every image lands closes the modal, and the codes in the post say it worked;
+// one with a failure stays open, listing what failed and why, ready to retry.
 
 import { postForm, RequestError } from '../core/http.js';
 import { insertAtCursor } from './editor.js';
@@ -40,6 +44,7 @@ export function initUploads(getTextarea) {
    const list = document.getElementById('photo-upload-list');
    const submit = document.getElementById('photo-upload-submit');
    const status = document.getElementById('photo-status');
+   const close = form.closest('.reveal').querySelector('[data-close]');
    const idle = submit.value;
 
    // Each entry: { file, url, item, removeButton, result }. url is the
@@ -50,6 +55,18 @@ export function initUploads(getTextarea) {
    // opened again since it began.
    let batch = null;
    let stopped = false;
+
+   function enableSubmit(enabled) {
+      submit.disabled = !enabled;
+      submit.classList.toggle('disabled', !enabled);
+   }
+
+   // Between batches, Upload follows the list.
+   function updateSubmit() {
+      if (!batch) {
+         enableSubmit(entries.length > 0);
+      }
+   }
 
    function showProgress() {
       const total = batch.entries.filter((e) => entries.includes(e)).length;
@@ -63,6 +80,7 @@ export function initUploads(getTextarea) {
       if (batch) {
          showProgress();
       }
+      updateSubmit();
    }
 
    function clear() {
@@ -71,6 +89,7 @@ export function initUploads(getTextarea) {
       }
       entries = [];
       list.replaceChildren();
+      updateSubmit();
    }
 
    function add(file) {
@@ -127,6 +146,7 @@ export function initUploads(getTextarea) {
       const room = MAX_FILES - entries.length;
       chosen.slice(0, room).forEach(add);
       input.value = '';
+      updateSubmit();
 
       const messages = [];
       if (skipped.length > 0) {
@@ -144,8 +164,7 @@ export function initUploads(getTextarea) {
    });
 
    function setBusy(busy) {
-      submit.disabled = busy;
-      submit.classList.toggle('disabled', busy);
+      enableSubmit(!busy);
       choose.disabled = busy;
       choose.classList.toggle('disabled', busy);
       input.disabled = busy;
@@ -181,8 +200,7 @@ export function initUploads(getTextarea) {
 
    form.addEventListener('submit', async (event) => {
       event.preventDefault();
-      if (entries.length === 0) {
-         showStatus(status, 'Please choose a file to upload.', false);
+      if (batch || entries.length === 0) {
          return;
       }
       hideStatus(status);
@@ -210,11 +228,22 @@ export function initUploads(getTextarea) {
          }
       }
       const { sent } = batch;
+      // A modal closed during the batch is hidden, and one opened again since
+      // belongs to the member: neither is closed on them.
+      const done = added.length === sent && !stopped && form.offsetParent !== null;
       batch = null;
       added.forEach(remove);
       setBusy(false);
+      updateSubmit();
+      if (done && entries.length === 0) {
+         // Foundation closes the modal on its own close button.
+         close.click();
+         return;
+      }
       showStatus(status, `${added.length} of ${sent} added`, added.length === sent);
    });
+
+   updateSubmit();
 
    // Called as the modal opens: an empty list and no old message.
    return function reset() {
