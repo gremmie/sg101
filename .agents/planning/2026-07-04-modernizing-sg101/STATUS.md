@@ -1,6 +1,6 @@
 # Project Status — Modernizing SG101
 
-**Last updated:** 2026-11-17
+**Last updated:** 2026-12-16
 **Methodology:** Prompt-Driven Development (`/agent-sops:pdd`)
 
 ## Where things live — split 2026-08-26
@@ -76,13 +76,42 @@ changed: no `sp=`, so subdomains inherit `reject`; alignment stays relaxed,
 because Postmark's SPF aligns through `pm-bounces.surfguitar101.com` and
 `aspf=s` would cost that path for nothing.
 
-**The `rua=` copy to `admin@surfguitar101.com` stays for now.** The 10-22
+**The `rua=` copy to `admin@surfguitar101.com` stays for now** (dropped
+2026-12-16, below). The 10-22
 follow-up said it could go once this was decided. It was kept because it is
 the only copy with per-row detail (reporter, source, auth results); the
 Cloudflare copy keeps totals. If `reject` ever drops real mail, that detail
 is how it is found. **It goes in mid-December**, after a clean month on
 `reject` (Brian, 2026-11-17; on his calendar). Until then
 `tools/dmarc_fetch.py` still collects it for any spot check.
+
+### A month on `reject`, and the `admin@` copy dropped — DONE 2026-12-16
+
+`tools/dmarc_fetch.py` brought 66 new reports into `~/dmarc` (361 in the
+corpus). Every report whose window begins 11-17 through 12-15 was read: **65
+reports, 296 messages, every disposition `none`.**
+
+| class | messages | disposition |
+|---|---|---|
+| Postmark, DKIM and SPF both aligned and passing | 276 | none |
+| forwarded (Gmail relays and one other forwarder): SPF fails, the `surfguitar101.com` DKIM signature passes | 20 | none |
+| spoofs: DKIM and SPF both unaligned | 0 | — |
+
+- **Nothing legitimate was rejected**, and the forwarded class held on DKIM,
+  as relaxed alignment intends.
+- **No spoofs at all**; last month's Yahoo campaign has not recurred.
+- **The policy took effect within a day:** three reports (GMX, Google,
+  Outlook) for 11-17, the day of the change, still saw `quarantine`; every
+  report from 11-18 saw `reject`.
+
+**Published (Brian, 2026-12-16):** `_dmarc.surfguitar101.com` is
+`v=DMARC1; p=reject; rua=mailto:00fc…@dmarc-reports.cloudflare.net`, the
+`admin@surfguitar101.com` destination removed and nothing else changed. It
+reads the same at `ada` and `cash.ns.cloudflare.com`, 1.1.1.1 and 8.8.8.8.
+Cloudflare's DMARC Management is now the only report copy; reports already
+in flight still reach Gmail for a day or two, after which
+`tools/dmarc_fetch.py` has nothing new to collect. The 361-report corpus in
+`~/dmarc` stays readable with `tools/dmarc_report.py`.
 
 ### themadeira.net
 
