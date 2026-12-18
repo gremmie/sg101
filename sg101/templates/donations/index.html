@@ -24,9 +24,12 @@ major credit cards are also accepted. If you don't do Paypal, see the
       <fieldset class="fieldset">
          <legend>Donation Form</legend>
          <p>Please enter an amount:</p>
+         {# Whole dollars are deliberate: the field's default step of 1 keeps the #}
+         {# spinner moving a dollar at a time, so no step="0.01" here. min stops  #}
+         {# a negative or zero amount in the browser rather than at Paypal.       #}
          <div class="input-group">
             <span class="input-group-label">$</span>
-            <input class="input-group-field" name="amount" type="number" value="5.00"/>
+            <input class="input-group-field" name="amount" type="number" min="1" value="5.00"/>
          </div>
          {% if user.is_authenticated %}
             <input type="hidden" name="custom" value="{{ user.username }}" />

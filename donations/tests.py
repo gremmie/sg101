@@ -313,6 +313,18 @@ class DonationsPageTestCase(TestCase):
         self.assertContains(response, '<th>Goal:</th><td>$50.00</td>',
                             html=True)
 
+    def test_amount_is_whole_dollars_of_at_least_one(self):
+        # min stops a negative or zero amount in the browser rather than at
+        # Paypal. No step is deliberate: the default of 1 keeps the spinner
+        # moving a dollar at a time, and html=True compares every attribute,
+        # so a step added later fails here.
+        response = self.client.get(reverse('donations-index'))
+        self.assertContains(
+            response,
+            '<input class="input-group-field" name="amount" type="number" '
+            'min="1" value="5.00">',
+            html=True)
+
     def test_index_page_no_longer_mentions_irc(self):
         response = self.client.get(reverse('donations-index'))
         self.assertNotContains(response, 'IRC')
