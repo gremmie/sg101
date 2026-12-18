@@ -190,8 +190,14 @@
 </div>
 </header>
 
+{# The content comes first in the page, so screen readers and the Tab key #}
+{# reach it before the side blocks, and on a phone the blocks follow it.   #}
+{# From medium up the order classes draw the side blocks on the left.      #}
 <div class="row">
-   <div class="medium-3 columns show-for-medium">
+   <div class="small-12 medium-9 columns medium-order-2">
+   {% block content %}{% endblock %}
+   </div>
+   <div class="small-12 medium-3 columns medium-order-1">
       {% cache 300 potd_block_v3 %}
          {% photo_of_the_day %}
       {% endcache %}
@@ -207,16 +213,15 @@
       {% cache 600 donations_block_v3 %}
          {% monthly_goal %}
       {% endcache %}
-      {% include 'core/v3/mp3comp_block.html' %}
-   </div>
-   <div class="small-12 medium-9 columns">
-   {% block content %}{% endblock %}
+      <div class="show-for-medium">
+         {% include 'core/v3/mp3comp_block.html' %}
+      </div>
    </div>
 </div>
 
 <footer>
-<div class="row expanded align-center show-for-medium">
-   <div class="medium-10 columns">
+<div class="row expanded align-center">
+   <div class="small-12 medium-10 columns">
       <div class="friends-logos callout">
          <h5 class="text-center">
             <i class="fi-torsos-all"></i>
@@ -274,7 +279,7 @@
    </div>
    <div class="columns">
       <p>
-         SurfGuitar101.com © 2004 - 2025 by Brian Neal. All comments and user
+         SurfGuitar101.com © 2004 - {% now "Y" %} by Brian Neal. All comments and user
          contributed articles are property of the posters.
       </p>
       <p>
