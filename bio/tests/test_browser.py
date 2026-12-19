@@ -220,7 +220,7 @@ class EditElsewhereBrowserTestCase(BrowserTestCase):
         # is not listed.
         SocialNetwork.objects.get_or_create(slug='youtube', defaults={
             'name': 'YouTube', 'url': 'https://www.youtube.com/user/%s',
-            'identifier': 'Username', 'icon': 'youtube.png'})
+            'identifier': 'Username', 'icon': 'youtube.svg'})
         InstantMessenger.objects.get_or_create(slug='aim', defaults={
             'name': 'AIM', 'url': 'aim:goim?screenname=%s',
             'identifier': '', 'icon': 'aim.png'})
@@ -267,6 +267,45 @@ class EditElsewhereBrowserTestCase(BrowserTestCase):
                 self.assertLess(button_box['y'], link_middle)
                 self.assertGreater(button_box['y'] + button_box['height'], link_middle)
                 self.assertGreater(button_box['x'], link_box['x'] + link_box['width'])
+
+    def test_a_network_icon_is_a_quarter_larger_than_the_text(self):
+        # The SVG icons have no size of their own: without one set on the img a
+        # browser draws them at its default of 300 by 150.
+        icon = self.page.get_by_role('img', name='YouTube')
+        font_size = float(icon.evaluate(
+            'el => getComputedStyle(el.parentElement).fontSize')[:-2])
+
+        box = icon.bounding_box()
+
+        self.assertEqual((box['width'], box['height']),
+                         (font_size * 1.25, font_size * 1.25))
+
+    def test_the_linkedin_square_meets_its_minimum_size(self):
+        # LinkedIn's guidelines: the [in] square at least 21px tall on screen.
+        # The square is 536 of the artwork's 540 rows; the rest of the image's
+        # width is the registered mark beside it, which stays.
+        SocialNetwork.objects.get_or_create(slug='linkedin', defaults={
+            'name': 'LinkedIn', 'url': 'https://www.linkedin.com/in/%s',
+            'identifier': 'Username', 'icon': 'linkedin.png'})
+        cache.clear()
+        SocialNetworkProfile.objects.create(user=self.user, network_id='linkedin',
+                                            username='pjmoto')
+        self.page.reload()
+
+        box = self.page.get_by_role('img', name='LinkedIn').bounding_box()
+
+        self.assertGreaterEqual(box['height'] * 536 / 540, 21)
+        self.assertAlmostEqual(box['width'] / box['height'], 635 / 540, delta=0.02)
+
+    def test_a_website_has_the_globe(self):
+        # A glyph from the icon font: its ::before has to carry a character
+        # and the element has to take up room, or the site's name stands bare.
+        globe = self.page.locator('.elsewhere-list .fi-web')
+
+        self.assertEqual(globe.count(), 1)
+        self.assertNotIn(globe.evaluate(
+            'el => getComputedStyle(el, "::before").content'), ('none', 'normal', '""'))
+        self.assertGreater(globe.bounding_box()['width'], 0)
 
     def test_the_page_fits_a_phone(self):
         # The help's addresses are code, which does not wrap on its own.

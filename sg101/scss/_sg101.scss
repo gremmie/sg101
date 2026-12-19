@@ -728,6 +728,30 @@ $post-colors: (
    vertical-align: -0.15em;
 }
 
+// A social network's icon, a quarter larger than the text so it stands level
+// with the line. The instant messengers' icons are 16px PNGs that would blur,
+// so they are left at their own size.
+.elsewhere-icon {
+   width: 1.25em;
+   height: 1.25em;
+}
+
+// LinkedIn's guidelines give 21px as the least height for the [in] square, and
+// its artwork carries a registered mark beside the square, which is kept. Sized
+// by height, so the square is just over 21px and the image keeps its own width.
+.elsewhere-icon-linkedin {
+   width: auto;
+   height: 22px;
+}
+
+// A website has no brand: the globe from the icon font, in the trash
+// buttons' grey.
+.elsewhere-globe {
+   font-size: 1.25em;
+   line-height: 1;
+   color: #767676;
+}
+
 // The addresses in the help are code, which does not wrap on its own, and the
 // longest is wider than a phone.
 .elsewhere-help code {

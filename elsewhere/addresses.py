@@ -77,7 +77,6 @@ RULES = [
     _rule('lastfm', ['last.fm', 'lastfm.com'], r'user/' + NAME + REST),
     _rule('linkedin', ['linkedin.com'], r'in/' + NAME + REST),
     _rule('mewe', ['mewe.com'], r'i/' + NAME + REST),
-    _rule('multiply', [], subdomain='multiply.com'),
     _rule('myspace', ['myspace.com'], NAME + REST,
           reserved=['discover', 'search', 'signin', 'signup']),
     _rule('pandora', ['pandora.com'], r'profile/' + NAME + REST),
