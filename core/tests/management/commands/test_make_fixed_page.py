@@ -39,7 +39,7 @@ class MakeFixedPageTestCase(unittest.TestCase):
     """)
 
     EXPECTED_MD_HTML = textwrap.dedent("""\
-        <h2>Test MD</h2>
+        <h2 id="test-md">Test MD</h2>
         <p>Here is some <a href="https://example.com/">sample</a> text,
         wrapped across two lines.</p>""")
 
@@ -83,6 +83,33 @@ class MakeFixedPageTestCase(unittest.TestCase):
         self.assertEqual(self.make_fixed_page('other.md'),
                          'other.md -> templates/fixed/other.html\n')
         self.assertEqual(self.read_output('other.html'), self.EXPECTED_MD_HTML)
+
+    def test_markdown_table_of_contents(self):
+        """A FAQ links to each question, so headings need ids and [TOC] a list
+        of links to them. The page's own title, the ## every fixed page starts
+        with, stays out of that list."""
+        self.write_source('faq.md', textwrap.dedent("""\
+            ## Questions
+
+            [TOC]
+
+            ### First question
+
+            An answer.
+
+            ### Second question
+
+            Another answer.
+        """))
+        self.make_fixed_page('faq.md')
+        html = self.read_output('faq.html')
+
+        self.assertIn('<h3 id="first-question">First question</h3>', html)
+        self.assertIn('<h3 id="second-question">Second question</h3>', html)
+        self.assertIn('<a href="#first-question">First question</a>', html)
+        self.assertIn('<a href="#second-question">Second question</a>', html)
+        self.assertNotIn('<a href="#questions">', html)
+        self.assertNotIn('[TOC]', html)
 
     def test_all_includes_markdown(self):
         self.write_source('other.md', self.MD_SAMPLE)

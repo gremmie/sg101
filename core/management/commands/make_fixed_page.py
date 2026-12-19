@@ -106,4 +106,8 @@ class Command(LabelCommand):
 
         # Not core.markup: that is for member content, and its nl2br extension
         # would break every hard-wrapped line. These files are our own.
-        return markdown.markdown(src_text)
+        # `toc` gives every heading an id and replaces a [TOC] line with a list
+        # of links to them, so a page can link to one of its own sections. The
+        # list starts at ###: the ## heading is the page's title.
+        return markdown.markdown(src_text, extensions=['toc'],
+                extension_configs={'toc': {'toc_depth': '3-6'}})
