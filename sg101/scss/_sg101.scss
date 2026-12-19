@@ -445,6 +445,12 @@ table.sg101-stack {
    font-style: italic;
 }
 
+// The page's taller column ends with only its last element's 1rem margin, so
+// without this a long page runs straight into the footer.
+footer {
+   margin-top: 1.5rem;
+}
+
 .friends-logos {
    h5 {
       margin-bottom: 2rem;
