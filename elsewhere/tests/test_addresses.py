@@ -83,6 +83,37 @@ class NewNetworkTests(ReadTestCase):
                            'not-a-profile')
 
 
+class KofiPatreonTests(ReadTestCase):
+
+    def test_kofi(self):
+        self.assertReads('kofi', 'https://ko-fi.com/thevolcanos1', 'kofi', 'thevolcanos1')
+        self.assertReads('kofi', 'ko-fi.com/thevolcanos1/shop', 'kofi', 'thevolcanos1')
+
+    def test_kofi_pages_that_are_not_members(self):
+        for value in ('https://ko-fi.com/s/a1b2c3', 'https://ko-fi.com/post/x-y',
+                      'https://ko-fi.com/explore'):
+            with self.subTest(value=value):
+                self.assertRefused('kofi', value, 'not-a-profile')
+
+    def test_patreon_reads_every_generation_of_page_address(self):
+        for value in ('https://www.patreon.com/thevolcanos1',
+                      'https://www.patreon.com/c/thevolcanos1',
+                      'https://www.patreon.com/cw/thevolcanos1/posts',
+                      'patreon.com/join/thevolcanos1'):
+            with self.subTest(value=value):
+                self.assertReads('patreon', value, 'patreon', 'thevolcanos1')
+
+    def test_a_patreon_page_without_a_name_keeps_its_number(self):
+        self.assertReads('patreon', 'https://www.patreon.com/user?u=123456',
+                         'patreon', 'user?u=123456')
+
+    def test_patreon_pages_that_are_not_members(self):
+        for value in ('https://www.patreon.com/posts/tides-98765',
+                      'https://www.patreon.com/home'):
+            with self.subTest(value=value):
+                self.assertRefused('patreon', value, 'not-a-profile')
+
+
 class ExistingNetworkTests(ReadTestCase):
 
     def test_facebook(self):

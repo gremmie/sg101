@@ -75,11 +75,22 @@ RULES = [
                     'search', 'settings', 'topics', 'trending']),
     _rule('goodreads', ['goodreads.com'], r'user/show/' + NAME + REST),
     _rule('lastfm', ['last.fm', 'lastfm.com'], r'user/' + NAME + REST),
+    _rule('kofi', ['ko-fi.com'], NAME + REST,
+          reserved=['about', 'account', 'album', 'explore', 'home', 'i',
+                    'login', 'manage', 'post', 's', 'signup', 'summary']),
     _rule('linkedin', ['linkedin.com'], r'in/' + NAME + REST),
     _rule('mewe', ['mewe.com'], r'i/' + NAME + REST),
     _rule('myspace', ['myspace.com'], NAME + REST,
           reserved=['discover', 'search', 'signin', 'signup']),
     _rule('pandora', ['pandora.com'], r'profile/' + NAME + REST),
+    # Patreon's page addresses have moved from /<name> to /c/<name> to
+    # /cw/<name>, and each redirects to the last; a page with no name of its
+    # own is user?u=<number>, which redirects to it too.
+    _rule('patreon', ['patreon.com'], r'(?P<name>user\?u=\d+)(?:&.*)?'),
+    _rule('patreon', ['patreon.com'], r'(?:c/|cw/|join/)?' + NAME + REST,
+          reserved=['about', 'create', 'explore', 'home', 'login', 'messages',
+                    'notifications', 'posts', 'pricing', 'search', 'settings',
+                    'signup', 'user']),
     _rule('redbubble', ['redbubble.com'], r'people/' + NAME + REST),
     _rule('reddit', ['reddit.com', 'old.reddit.com', 'new.reddit.com'],
           r'(?:user|u)/' + NAME + REST),
