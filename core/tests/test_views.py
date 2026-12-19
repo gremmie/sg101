@@ -2,8 +2,10 @@
 Unit tests for the core app views.
 
 """
+import re
+
 from django.contrib.auth.models import User
-from django.urls import reverse
+from django.urls import Resolver404, resolve, reverse
 from django.test import TestCase
 
 
@@ -92,6 +94,35 @@ class FixedViewsTestCase(TestCase):
         self.assertNotIn(',,', body)
         self.assertNotIn('  ', body.split('<p>The following 3rd party')[1]
                          .split('</p>')[0])
+
+    def test_faq_view(self):
+        response = self.client.get(reverse('faq'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, '<h2 id="frequently-asked-questions">')
+
+    def test_faq_site_links_resolve(self):
+        """The FAQ is Markdown, so its links are plain paths rather than
+        {% url %}; a renamed or mistyped one would otherwise fail silently."""
+        body = self.client.get(reverse('faq')).content.decode()
+        faq = body[body.index('id="frequently-asked-questions"'):]
+        paths = set(re.findall(r'href="(/[^"]*)"', faq))
+
+        self.assertTrue(paths)
+        for path in paths:
+            with self.subTest(path=path):
+                try:
+                    resolve(path)
+                except Resolver404:
+                    self.fail(f'{path} does not resolve')
+
+    def test_faq_contents_links_reach_their_questions(self):
+        body = self.client.get(reverse('faq')).content.decode()
+        anchors = re.findall(r'href="#([^"]+)"', body)
+
+        self.assertGreaterEqual(len(anchors), 10)
+        for anchor in anchors:
+            with self.subTest(anchor=anchor):
+                self.assertIn(f'id="{anchor}"', body)
 
     def test_privacy_view(self):
         response = self.client.get(reverse('privacy'))

@@ -29,10 +29,19 @@ class NoWikiLinksTestCase(TestCase):
         """`v3/base.html`, which carried it under Surf Music."""
         self._assert_no_wiki_link('home')
 
-    def test_the_contact_page_does_not_send_people_to_the_faq(self):
-        """The contact form pointed at `Sg101Faq`, and nothing replaces it.
-
-        There is no other FAQ on the site, so the sentence went rather than
-        being repointed at something that does not exist.
-        """
+    def test_the_contact_page_does_not_send_people_to_the_wiki_faq(self):
+        """The contact form pointed at the wiki's `Sg101Faq`; it points at
+        the site's own FAQ page now."""
         self._assert_no_wiki_link('contact-form')
+
+
+class FaqLinksTestCase(TestCase):
+
+    def test_the_footer_links_to_the_faq(self):
+        response = self.client.get(reverse('home'))
+        self.assertContains(response, f'href="{reverse("faq")}"')
+
+    def test_the_contact_page_links_to_the_faq(self):
+        response = self.client.get(reverse('contact-form'))
+        self.assertContains(response, 'site FAQ')
+        self.assertContains(response, f'href="{reverse("faq")}"', count=2)
