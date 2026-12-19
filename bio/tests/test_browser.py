@@ -5,8 +5,6 @@ from django.urls import reverse
 from playwright.sync_api import expect
 
 from core.tests.browser import BrowserTestCase
-from elsewhere.models import InstantMessenger
-from elsewhere.models import InstantMessengerProfile
 from elsewhere.models import SocialNetwork
 from elsewhere.models import SocialNetworkProfile
 from elsewhere.models import WebsiteProfile
@@ -221,14 +219,9 @@ class EditElsewhereBrowserTestCase(BrowserTestCase):
         SocialNetwork.objects.get_or_create(slug='youtube', defaults={
             'name': 'YouTube', 'url': 'https://www.youtube.com/user/%s',
             'identifier': 'Username', 'icon': 'youtube.svg'})
-        InstantMessenger.objects.get_or_create(slug='aim', defaults={
-            'name': 'AIM', 'url': 'aim:goim?screenname=%s',
-            'identifier': '', 'icon': 'aim.png'})
         self.user = User.objects.create_user('pjmoto', '', 'pw')
         SocialNetworkProfile.objects.create(user=self.user, network_id='youtube',
                                             username='pjmoto')
-        InstantMessengerProfile.objects.create(user=self.user, network_id='aim',
-                                               username='pjmoto')
         WebsiteProfile.objects.create(user=self.user, name='Moto Site',
                                       url='https://example.com/pjmoto')
         self.login(self.user)
@@ -245,11 +238,6 @@ class EditElsewhereBrowserTestCase(BrowserTestCase):
         self.assertFalse(self.user.social_network_profiles.exists())
         self.assertTrue(self.user.website_profiles.exists())
 
-    def test_the_trash_button_deletes_a_messenger(self):
-        self.delete('AIM')
-
-        self.assertFalse(self.user.instant_messenger_profiles.exists())
-
     def test_the_trash_button_deletes_a_website(self):
         self.delete('Moto Site')
 
@@ -257,8 +245,7 @@ class EditElsewhereBrowserTestCase(BrowserTestCase):
         self.assertTrue(self.user.social_network_profiles.exists())
 
     def test_the_trash_button_sits_on_the_line_of_its_link(self):
-        for link, name in (('YouTube', 'YouTube'), ('pjmoto', 'AIM'),
-                           ('Moto Site', 'Moto Site')):
+        for link, name in (('YouTube', 'YouTube'), ('Moto Site', 'Moto Site')):
             with self.subTest(name=name):
                 link_box = self.page.get_by_role('link', name=link, exact=True).bounding_box()
                 button_box = self.page.get_by_role(

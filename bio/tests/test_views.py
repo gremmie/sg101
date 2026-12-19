@@ -20,8 +20,7 @@ from accounts.models import PendingEmailChange
 from bio.models import UserProfile, UserProfileFlag
 from forums.models import Topic
 
-from elsewhere.models import (SocialNetworkProfile, InstantMessengerProfile,
-    WebsiteProfile)
+from elsewhere.models import SocialNetworkProfile, WebsiteProfile
 
 
 class MemberSearchTest(TestCase):
@@ -349,31 +348,21 @@ class EditElsewhereTestCase(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(self.user.social_network_profiles.count(), 0)
 
-    def test_instant_messengers_can_no_longer_be_added(self):
-        response = self.client.post(self.url, {
-            'network_id': 'aim',
-            'username': 'pjmoto',
-            'im-form': 'Add Instant Messenger',
-        })
-        self.assertEqual(response.status_code, 400)
-        self.assertEqual(self.user.instant_messenger_profiles.count(), 0)
+    def test_a_stale_messenger_form_is_refused(self):
+        # A page loaded before the messengers were retired can still post
+        # their add or delete forms.
+        for data in ({'network_id': 'aim', 'username': 'pjmoto',
+                      'im-form': 'Add Instant Messenger'},
+                     {'delete_id': '1', 'delete-im-form': 'Delete'}):
+            with self.subTest(data=data):
+                response = self.client.post(self.url, data)
+                self.assertEqual(response.status_code, 400)
 
-    def test_the_add_messenger_form_is_gone_from_the_page(self):
+    def test_the_page_has_no_messengers(self):
         response = self.client.get(self.url)
 
-        self.assertNotContains(response, 'Add an Instant Messenger')
+        self.assertNotContains(response, 'Instant Messenger')
         self.assertNotContains(response, 'im-form')
-
-    def test_an_existing_messenger_entry_is_still_listed(self):
-        InstantMessengerProfile.objects.create(user=self.user,
-                                               network_id='aim',
-                                               username='pjmoto')
-
-        response = self.client.get(self.url)
-
-        self.assertContains(response, 'AIM')
-        self.assertContains(response, 'pjmoto')
-        self.assertContains(response, 'delete-im-form')
 
     def test_add_website(self):
         response = self.client.post(self.url, {
@@ -398,18 +387,6 @@ class EditElsewhereTestCase(TestCase):
         })
         self.assertRedirects(response, self.url)
         self.assertEqual(self.user.social_network_profiles.count(), 0)
-
-    def test_delete_instant_messenger(self):
-        profile = InstantMessengerProfile(user=self.user, network_id='aim',
-                                          username='pjmoto')
-        profile.save()
-        self.assertEqual(self.user.instant_messenger_profiles.count(), 1)
-        response = self.client.post(self.url, {
-            'delete_id': profile.id,
-            'delete-im-form': 'Delete',
-        })
-        self.assertRedirects(response, self.url)
-        self.assertEqual(self.user.instant_messenger_profiles.count(), 0)
 
     def test_delete_website(self):
         profile = WebsiteProfile(user=self.user, name='pjmoto.com',

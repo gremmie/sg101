@@ -255,8 +255,6 @@ A user has flagged a profile for review.
 
 @login_required
 def edit_elsewhere(request):
-    # Instant messengers can be listed and deleted but no longer added: every
-    # service the site offered has shut down.
     if request.method == 'POST':
         new_data = request.POST.copy()
 
@@ -279,20 +277,18 @@ def edit_elsewhere(request):
                 return redirect(request.path)
 
         # Delete forms
-        elif new_data.get('delete-sn-form') or new_data.get('delete-im-form') or new_data.get('delete-w-form'):
+        elif new_data.get('delete-sn-form') or new_data.get('delete-w-form'):
             delete_id = request.POST['delete_id']
 
             if new_data.get('delete-sn-form'):
                 request.user.social_network_profiles.get(id=delete_id).delete()
-            elif new_data.get('delete-im-form'):
-                request.user.instant_messenger_profiles.get(id=delete_id).delete()
             elif new_data.get('delete-w-form'):
                 request.user.website_profiles.get(id=delete_id).delete()
 
             return redirect(request.path)
 
         # A POST naming no form we recognise. Reachable from a stale page:
-        # instant messengers used to be addable here.
+        # instant messengers used to be listed, and once addable, here.
         else:
             return HttpResponseBadRequest('Unknown form.')
 

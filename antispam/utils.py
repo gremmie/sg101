@@ -91,7 +91,6 @@ def deactivate_spammer(user):
 
     # delete elsewhere links
     user.social_network_profiles.all().delete()
-    user.instant_messenger_profiles.all().delete()
     user.website_profiles.all().delete()
 
     # delete any uploaded photos

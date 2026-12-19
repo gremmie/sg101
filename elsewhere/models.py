@@ -13,7 +13,6 @@ from elsewhere import addresses
 logger = logging.getLogger(__name__)
 
 SN_CACHE_KEY = 'elsewhere_sn_data'
-IM_CACHE_KEY = 'elsewhere_im_data'
 
 
 class Network(models.Model):
@@ -41,15 +40,7 @@ class SocialNetwork(Network):
         cache.delete(SN_CACHE_KEY)
         super(SocialNetwork, self).save(*args, **kwargs)
 
-class InstantMessenger(Network):
-    class Meta:
-        verbose_name_plural = 'instant messanger networks'
-
-    def save(self, *args, **kwargs):
-        cache.delete(IM_CACHE_KEY)
-        super(InstantMessenger, self).save(*args, **kwargs)
-
-# The following makes the social / IM networks data act as dicts.
+# The following makes the social network data act as a dict.
 
 def get_social_network_data():
     data = cache.get(SN_CACHE_KEY)
@@ -65,22 +56,6 @@ def get_social_network_data():
                 'icon': network.icon
             }
         cache.set(SN_CACHE_KEY, data, 60*60*24)
-
-    return data
-
-def get_instant_messanger_data():
-    data = cache.get(IM_CACHE_KEY)
-
-    if not data:
-        data = {}
-        for network in InstantMessenger.objects.order_by('name').iterator():
-            data[network.slug] = {
-                'id': network.slug,
-                'name': network.name,
-                'url': network.url,
-                'icon': network.icon
-            }
-        cache.set(IM_CACHE_KEY, data, 60*60*24)
 
     return data
 
@@ -101,12 +76,6 @@ class SocialNetworkManager(ProfileManager):
         return get_social_network_data()
     data = property(_get_data)
 sn_manager = SocialNetworkManager()
-
-class InstantMessengerManager(ProfileManager):
-    def _get_data(self):
-        return get_instant_messanger_data()
-    data = property(_get_data)
-im_manager = InstantMessengerManager()
 
 class Profile(models.Model):
     """ Common profile model pieces. """
@@ -221,32 +190,6 @@ class SocialNetworkForm(forms.ModelForm):
             cleaned_data['network_id'] = read_network
         cleaned_data['username'] = name
         return cleaned_data
-
-
-class InstantMessengerProfile(Profile):
-    data_manager = im_manager
-
-    user = models.ForeignKey(User, db_index=True,
-                             related_name='instant_messenger_profiles',
-                             on_delete=models.CASCADE)
-    # Choices live on the form (dynamic data) -- see SocialNetworkProfile.
-    network_id = models.CharField(max_length=16, db_index=True)
-    username = models.CharField(max_length=64)
-
-    def __str__(self):
-        return self.username
-
-class InstantMessengerForm(forms.ModelForm):
-    network_id = forms.ChoiceField()
-
-    class Meta:
-        model = InstantMessengerProfile
-        fields = ('network_id', 'username')
-
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        # See SocialNetworkForm: populate choices from the live network data.
-        self.fields['network_id'].choices = BLANK_CHOICE_DASH + im_manager.choices
 
 
 class WebsiteProfile(models.Model):

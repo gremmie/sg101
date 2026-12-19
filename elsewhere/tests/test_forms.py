@@ -8,7 +8,6 @@ import time.
 from django.core.cache import cache
 from django.test import TestCase
 
-from elsewhere.models import IM_CACHE_KEY
 from elsewhere.models import SN_CACHE_KEY
 from elsewhere.models import SocialNetwork
 from elsewhere.models import SocialNetworkForm
@@ -18,9 +17,7 @@ class SocialNetworkFormTests(TestCase):
 
     def setUp(self):
         cache.delete(SN_CACHE_KEY)
-        cache.delete(IM_CACHE_KEY)
         self.addCleanup(cache.delete, SN_CACHE_KEY)
-        self.addCleanup(cache.delete, IM_CACHE_KEY)
 
     def test_the_choices_are_the_seeded_networks(self):
         choices = SocialNetworkForm().fields['network_id'].choices

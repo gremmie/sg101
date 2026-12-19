@@ -14,20 +14,14 @@ from django.db import IntegrityError, transaction
 from django.template import Context, Template
 from django.test import TestCase
 
-from elsewhere.models import IM_CACHE_KEY
 from elsewhere.models import SN_CACHE_KEY
-from elsewhere.models import InstantMessenger
-from elsewhere.models import InstantMessengerProfile
 from elsewhere.models import SocialNetwork
 from elsewhere.models import SocialNetworkProfile
-from elsewhere.models import get_instant_messanger_data
 from elsewhere.models import get_social_network_data
 
 
 def _clear_network_caches():
-    """Drop both the cache entries and the managers' in-process memo."""
     cache.delete(SN_CACHE_KEY)
-    cache.delete(IM_CACHE_KEY)
 
 
 class NetworkSlugTests(TestCase):
@@ -77,16 +71,6 @@ class NetworkSlugTests(TestCase):
                 SocialNetwork.objects.create(name='Second', slug='dupe',
                                              url='https://two.example.com/%s',
                                              identifier='Username', icon='')
-
-    def test_instant_messengers_are_keyed_on_their_slug_too(self):
-        InstantMessenger.objects.create(name='Example IM', slug='exim',
-                                        url='exim:chat?id=%s',
-                                        identifier='', icon='exim.png')
-
-        data = get_instant_messanger_data()
-
-        self.assertIn('exim', data)
-        self.assertEqual(data['exim']['name'], 'Example IM')
 
     def test_saving_a_network_busts_its_cached_data(self):
         get_social_network_data()
@@ -142,10 +126,3 @@ class UnresolvableNetworkIdTests(TestCase):
             self.orphan.data_item
 
         self.assertIn('no-such-net', logged.output[0])
-
-    def test_an_instant_messenger_row_is_guarded_the_same_way(self):
-        orphan_im = InstantMessengerProfile.objects.create(
-            user=self.user, network_id='no-such-im', username='bob')
-
-        self.assertIsNone(orphan_im.data_item)
-        self.assertEqual(orphan_im.name, '')
