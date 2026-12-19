@@ -60,3 +60,75 @@ class SocialNetworkFormTests(TestCase):
 
         self.assertIn(('newcomer', 'Newcomer'),
                       SocialNetworkForm().fields['network_id'].choices)
+
+
+class UsernameCleaningTests(TestCase):
+    """The form stores the name a link needs, whatever was pasted."""
+
+    def setUp(self):
+        cache.delete(SN_CACHE_KEY)
+        self.addCleanup(cache.delete, SN_CACHE_KEY)
+
+    def form(self, network_id, username):
+        return SocialNetworkForm({'network_id': network_id, 'username': username})
+
+    def test_a_pasted_address_is_stored_as_the_name(self):
+        form = self.form('soundcloud', 'https://soundcloud.com/kelpband?utm_source=x')
+
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data['username'], 'kelpband')
+        self.assertEqual(form.save(commit=False).username, 'kelpband')
+
+    def test_the_link_made_from_it_is_the_profile(self):
+        form = self.form('bandcamp', 'https://kelpband.bandcamp.com/album/tides')
+        self.assertTrue(form.is_valid(), form.errors)
+
+        self.assertEqual(form.save(commit=False).url, 'https://kelpband.bandcamp.com')
+
+    def test_the_wrong_bandcamp_is_saved_as_the_right_one(self):
+        form = self.form('bandcamp', 'https://bandcamp.com/jimmystrings')
+        self.assertTrue(form.is_valid(), form.errors)
+
+        profile = form.save(commit=False)
+        self.assertEqual(profile.network_id, 'bandcampfan')
+        self.assertEqual(profile.url, 'https://bandcamp.com/jimmystrings')
+
+    def test_an_address_from_another_site_is_refused(self):
+        form = self.form('soundcloud', 'https://www.facebook.com/kelpband')
+
+        self.assertFalse(form.is_valid())
+        self.assertEqual(form.errors['username'], [
+            "That isn't a SoundCloud address. Enter your SoundCloud "
+            "username, or paste the address of your profile."])
+
+    def test_an_address_that_is_not_a_profile_is_refused(self):
+        form = self.form('facebook', 'https://www.facebook.com/search/top?q=kelp')
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("isn't a profile", form.errors['username'][0])
+
+    def test_the_identifier_reads_naturally_in_the_message(self):
+        form = self.form('goodreads', 'https://www.facebook.com/kelpband')
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('Enter your GoodReads user ID,', form.errors['username'][0])
+
+    def test_a_youtube_channel_address_gets_its_own_message(self):
+        form = self.form('youtube', 'https://www.youtube.com/channel/UC123')
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('youtube.com/@', form.errors['username'][0])
+
+    def test_nothing_left_after_trimming_is_refused(self):
+        form = self.form('twitter', '@')
+
+        self.assertFalse(form.is_valid())
+        self.assertEqual(form.errors['username'], ['Enter your username.'])
+
+    def test_a_switch_to_a_network_no_longer_offered_is_not_made(self):
+        SocialNetwork.objects.filter(slug='bandcampfan').delete()
+
+        form = self.form('bandcamp', 'https://bandcamp.com/jimmystrings')
+
+        self.assertTrue(form.is_valid(), form.errors)
+        self.assertEqual(form.cleaned_data['network_id'], 'bandcamp')

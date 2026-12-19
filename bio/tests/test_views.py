@@ -320,6 +320,26 @@ class EditElsewhereTestCase(TestCase):
         self.assertEqual(user_networks.count(), 1)
         self.assertEqual(user_networks[0].network_id, 'facebook')
 
+    def test_a_pasted_address_is_saved_as_the_name(self):
+        response = self.client.post(self.url, {
+            'network_id': 'soundcloud',
+            'username': 'https://soundcloud.com/pjmoto?utm_source=clipboard',
+            'sn-form': 'Add Social Network',
+        })
+        self.assertRedirects(response, self.url)
+        profile = self.user.social_network_profiles.get()
+        self.assertEqual(profile.username, 'pjmoto')
+
+    def test_an_address_from_another_site_is_shown_as_an_error(self):
+        response = self.client.post(self.url, {
+            'network_id': 'soundcloud',
+            'username': 'https://www.facebook.com/pjmoto',
+            'sn-form': 'Add Social Network',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'a SoundCloud address')
+        self.assertEqual(self.user.social_network_profiles.count(), 0)
+
     def test_a_retired_network_cannot_be_chosen(self):
         response = self.client.post(self.url, {
             'network_id': 'catster',

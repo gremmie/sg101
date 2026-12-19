@@ -40,7 +40,8 @@ class SeededDataTests(TestCase):
     """What a freshly migrated database holds."""
 
     def test_only_the_networks_in_use_are_seeded(self):
-        self.assertEqual(SocialNetwork.objects.count(), 15)
+        # 15 in use when the list was pruned, and 5 added since.
+        self.assertEqual(SocialNetwork.objects.count(), 20)
         self.assertEqual(InstantMessenger.objects.count(), 5)
 
     def test_no_post_migrate_receiver_remains(self):
@@ -81,11 +82,13 @@ class SeededDataTests(TestCase):
     def test_the_slugs_in_use_are_the_ones_members_already_stored(self):
         # Not round-tripped through slugify: these are the 15 values sitting in
         # 327 production rows, and every one of them has to keep resolving.
+        # The rest were added afterwards.
         self.assertEqual(
             set(SocialNetwork.objects.values_list('slug', flat=True)),
             {'facebook', 'twitter', 'youtube', 'myspace', 'tumblr', 'linkedin',
              'reddit', 'lastfm', 'flickr', 'foursquare', 'pandora', 'goodreads',
-             'multiply', 'github', 'redbubble'})
+             'multiply', 'github', 'redbubble',
+             'bandcamp', 'bandcampfan', 'mewe', 'soundcloud', 'vimeo'})
         self.assertEqual(
             set(InstantMessenger.objects.values_list('slug', flat=True)),
             {'aim', 'gtalk', 'msn', 'skype', 'y'})
@@ -190,6 +193,6 @@ class ReSeedingAnExistingDatabaseTests(TestCase):
 
         seed.restore_urls(global_apps, None)
 
-        self.assertEqual(SocialNetwork.objects.count(), 15)
+        self.assertEqual(SocialNetwork.objects.count(), 20)
         self.assertEqual(InstantMessenger.objects.count(), 5)
         self.assertTrue(SocialNetwork.objects.filter(slug='facebook').exists())
