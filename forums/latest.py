@@ -30,8 +30,9 @@ response cycle.
 #   from Redis.
 # * When a post is edited, and it is in Redis, we simply update the JSON
 #   content.
-# * When a post is deleted, and it is in Redis, it is removed from the 2 lists, 
-#   the ordered set, and deleted from Redis.
+# * When posts are deleted, resync() rewrites whatever no longer matches the
+#   database: the deleted posts leave the lists, the ordered set and Redis, and
+#   the older posts that take their places come back in.
 # * When the RSS feed wants to update, it simply pulls down the entire list of
 #   post IDs for the feed of interest, then does a get on all the posts.
 #
@@ -163,27 +164,31 @@ def _update_post_feeds(conn, post):
     # Store serialized post content under its own key
     pipeline.set(post_key, post_value)
 
-    # Store in the RSS feed for the post's forum
+    # Store at the front of the RSS feed for the post's forum, and of the
+    # combined feed. Each LREM takes out the post if the list holds it already,
+    # as it does when this task runs twice or a resync() got there first, so
+    # the post is held once and the list does not grow.
     forum_key = FORUM_RSS_KEY % post.topic.forum.id
+    pipeline.lrem(forum_key, 0, post.id)
     pipeline.lpush(forum_key, post.id)
-
-    # Store in the RSS feed for combined forums
+    pipeline.lrem(ALL_FORUMS_RSS_KEY, 0, post.id)
     pipeline.lpush(ALL_FORUMS_RSS_KEY, post.id)
 
     # Store reference count for the post
     pipeline.zadd(POST_SET_KEY, {post.id: 2})
 
     results = pipeline.execute()
+    forum_len, all_len = results[2], results[4]
 
     # Make sure our forums RSS lists lengths are not exceeded
 
-    if results[1] > MAX_POSTS or results[2] > MAX_POSTS:
+    if forum_len > MAX_POSTS or all_len > MAX_POSTS:
         pipeline = conn.pipeline()
 
         # Truncate lists of posts:
-        if results[1] > MAX_POSTS:
+        if forum_len > MAX_POSTS:
             pipeline.rpop(forum_key)
-        if results[2] > MAX_POSTS:
+        if all_len > MAX_POSTS:
             pipeline.rpop(ALL_FORUMS_RSS_KEY)
         post_ids = pipeline.execute()
 
@@ -211,7 +216,7 @@ def _update_post_feeds(conn, post):
 def _update_post_count(conn, public_forums):
     """
     Counts a new post into the public post count we keep in Redis. A delete
-    recounts instead; see recount().
+    recounts instead; see resync().
 
     """
     result = conn.incr(POST_COUNT_KEY)
@@ -324,10 +329,7 @@ def verify(conn):
             problems.append(_describe_list(key, actual, expected))
 
     # The posts the feeds hold: present, current, and counted once per list.
-    references = {}
-    for ids in feeds.values():
-        for post_id in ids:
-            references[post_id] = references.get(post_id, 0) + 1
+    references = _references(feeds)
 
     cached_ids = {int(key.rsplit(':', 1)[1])
                   for key in conn.scan_iter(POST_KEY % '*')}
@@ -390,19 +392,96 @@ def _describe_list(key, actual, expected):
                                     wanted)
 
 
-def recount():
+def resync():
     """
-    Sets the public post and topic counts from the database. New posts and
-    topics count themselves up one at a time; a delete calls this rather than
-    counting down, which also corrects any drift since the last rebuild.
+    Brings what this module keeps in Redis back into line with the database:
+    the feeds, the posts they hold, the updated topics and the counts. Every
+    delete calls this, since the feeds and topics are otherwise only ever added
+    to. Only what differs is written.
+
+    New posts and topics are added by their Celery tasks, which can run while
+    this does. The keys those tasks write are watched, and if one changes
+    between reading the database and writing Redis, the resync starts again, so
+    a post that arrives meanwhile is not dropped. A task that runs just after
+    finds its post already in the feeds, which _update_post_feeds allows for.
+    The post count is the exception: that post is counted twice, and the count
+    stays one over until the next resync.
 
     """
     try:
-        post_count, topic_count = _expected_counts(_public_forum_ids())
+        public_forums = _public_forum_ids()
+        # Every forum's feed, not just the public ones: a forum made private
+        # since its feed was written should lose it.
+        feed_keys = [ALL_FORUMS_RSS_KEY] + [
+                FORUM_RSS_KEY % n
+                for n in Forum.objects.values_list('id', flat=True)]
         conn = get_redis_connection()
-        conn.mset({POST_COUNT_KEY: post_count, TOPIC_COUNT_KEY: topic_count})
+        conn.transaction(
+                lambda pipe: _resync(pipe, public_forums, feed_keys),
+                *feed_keys, UPDATED_TOPICS_SET_KEY, POST_COUNT_KEY,
+                TOPIC_COUNT_KEY)
     except redis.RedisError as e:
         logger.error(e)
+
+
+def _resync(pipe, public_forums, feed_keys):
+    """
+    One attempt at resync(). `pipe` is watching the keys the new-post and
+    new-topic tasks write, and reads through it run at once, until multi().
+
+    """
+    feeds = _expected_feeds(public_forums)
+    held = {key: [int(n) for n in pipe.lrange(key, 0, -1)]
+            for key in feed_keys}
+    references = _references(feeds)
+    counted = {int(member): score for member, score in
+               pipe.zrange(POST_SET_KEY, 0, -1, withscores=True)}
+    arriving = Post.objects.filter(
+            id__in=set(references) - set(counted)).select_related(
+            'topic', 'topic__forum', 'user')
+    copies = {post.id: _serialize_post(post) for post in arriving}
+
+    topics = {post.topic.id: _topic_content(post)
+              for post in _expected_topic_posts(public_forums)}
+    scores = {int(member): score for member, score in
+              pipe.zrange(UPDATED_TOPICS_SET_KEY, 0, -1, withscores=True)}
+    entries = dict(zip(topics, pipe.mget(
+            [UPDATED_TOPIC_KEY % n for n in topics]))) if topics else {}
+
+    post_count, topic_count = _expected_counts(public_forums)
+
+    pipe.multi()
+
+    for key in feed_keys:
+        ids = feeds.get(key, [])
+        if held[key] != ids:
+            pipe.delete(key)
+            if ids:
+                pipe.rpush(key, *ids)
+
+    gone = set(counted) - set(references)
+    if gone:
+        pipe.zrem(POST_SET_KEY, *gone)
+        pipe.delete(*[POST_KEY % n for n in gone])
+    for post_id, copy in copies.items():
+        pipe.set(POST_KEY % post_id, copy)
+    recounted = {n: refs for n, refs in references.items()
+                 if counted.get(n) != refs}
+    if recounted:
+        pipe.zadd(POST_SET_KEY, recounted)
+
+    leaving = set(scores) - set(topics)
+    if leaving:
+        pipe.zrem(UPDATED_TOPICS_SET_KEY, *leaving)
+        pipe.delete(*[UPDATED_TOPIC_KEY % n for n in leaving])
+    for topic_id, content in topics.items():
+        entry = entries.get(topic_id)
+        if entry is None or json.loads(entry) != content:
+            pipe.set(UPDATED_TOPIC_KEY % topic_id, json.dumps(content))
+        if scores.get(topic_id) != content['date']:
+            pipe.zadd(UPDATED_TOPICS_SET_KEY, {topic_id: content['date']})
+
+    pipe.mset({POST_COUNT_KEY: post_count, TOPIC_COUNT_KEY: topic_count})
 
 
 def _public_forum_ids():
@@ -430,6 +509,15 @@ def _expected_feeds(public_forums):
         if ids:
             feeds[FORUM_RSS_KEY % forum_id] = ids
     return feeds
+
+
+def _references(feeds):
+    """How many of the feeds hold each post, as a dict of post ID to count."""
+    references = {}
+    for ids in feeds.values():
+        for post_id in ids:
+            references[post_id] = references.get(post_id, 0) + 1
+    return references
 
 
 def _expected_topic_posts(public_forums):
@@ -631,9 +719,10 @@ def notify_topic_delete(topic):
     topic from the updated topics set, if present, and delete any info we have
     about the topic.
 
-    Note we don't do anything like this for posts. Since they just populate RSS
-    feeds we'll let them 404. The updated topic list is seen in a prominent
-    template tag however, so it is a bit more important to get that cleaned up.
+    The site's own delete paths call resync() as well, which also puts the
+    feeds right and refills the topic's place. This runs from the post_delete
+    receiver, so it covers any other delete too, such as one in the admin; the
+    homepage's latest topics are prominent enough to warrant that.
 
     """
     try:

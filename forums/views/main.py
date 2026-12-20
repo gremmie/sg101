@@ -497,7 +497,7 @@ def delete_single_post(post):
         _delete_topic(post.topic)
     else:
         _delete_post(post)
-    forums.latest.recount()
+    forums.latest.resync()
 
 
 def _delete_post(post):
@@ -662,7 +662,7 @@ def mod_topic_delete(request, id):
     if perms.can_moderate(topic.forum, request.user):
         forum_url = topic.forum.get_absolute_url()
         _delete_topic(topic)
-        forums.latest.recount()
+        forums.latest.resync()
         return HttpResponseRedirect(forum_url)
 
     return HttpResponseForbidden()
@@ -1024,7 +1024,7 @@ def _bulk_delete(forum, topic_ids):
         except Topic.DoesNotExist:
             continue
         _delete_topic(topic)
-    forums.latest.recount()
+    forums.latest.resync()
 
 
 def _bulk_move(topic_ids, old_forum, new_forum):
