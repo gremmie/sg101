@@ -35,8 +35,8 @@ from forums.unread import (get_forum_unread_status, get_topic_unread_status,
         get_post_unread_status, get_unread_topics, read_floor)
 
 import forums.permissions as perms
-from forums.signals import (notify_new_topic, notify_updated_topic,
-        notify_new_post, notify_updated_post)
+from forums.signals import (notify_updated_topic, notify_new_post,
+        notify_updated_post)
 from forums.latest import get_latest_topic_ids
 import forums.latest
 
@@ -683,6 +683,7 @@ def mod_topic_move(request, id):
             new_forum = form.cleaned_data['forums']
             old_forum = topic.forum
             _move_topic(topic, old_forum, new_forum)
+            forums.latest.resync(refresh_topics=[topic.id])
             return HttpResponseRedirect(topic.get_absolute_url())
     else:
         form = MoveTopicForm(request.user)
@@ -1032,9 +1033,12 @@ def _bulk_move(topic_ids, old_forum, new_forum):
     Moves the list of topics to a new forum.
     """
     topics = Topic.objects.filter(pk__in=topic_ids).select_related()
+    moved = []
     for topic in topics:
         if topic.forum == old_forum:
             _move_topic(topic, old_forum, new_forum)
+            moved.append(topic.id)
+    forums.latest.resync(refresh_topics=moved)
 
 
 def _update_last_visit(user, topic, visit_time):
@@ -1087,7 +1091,9 @@ def _split_topic(topic, post_ids, new_forum, new_name):
     if len(posts) > 0:
         new_topic = Topic(forum=new_forum, name=new_name, user=posts[0].user)
         new_topic.save()
-        notify_new_topic(new_topic)
+        # No notify_new_topic(): all a new topic's task does is count it,
+        # which the resync below does too, and a worker counting it after the
+        # resync has would count it twice.
         for post in posts:
             post.topic = new_topic
             post.save()
@@ -1100,3 +1106,4 @@ def _split_topic(topic, post_ids, new_forum, new_name):
         topic.forum.save()
         new_forum.sync()
         new_forum.save()
+        forums.latest.resync(refresh_topics=[new_topic.id])

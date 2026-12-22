@@ -56,6 +56,7 @@ import json
 import logging
 
 import dateutil.parser
+from django.db.models import Q
 from django.dispatch import receiver
 from django.template.loader import render_to_string
 import redis
@@ -392,12 +393,17 @@ def _describe_list(key, actual, expected):
                                     wanted)
 
 
-def resync():
+def resync(refresh_topics=()):
     """
     Brings what this module keeps in Redis back into line with the database:
     the feeds, the posts they hold, the updated topics and the counts. Every
-    delete calls this, since the feeds and topics are otherwise only ever added
-    to. Only what differs is written.
+    delete, move and split calls this, since the feeds and topics are otherwise
+    only ever added to. Only what differs is written.
+
+    A cached post is written when it comes into a feed, and otherwise only
+    when edited, so one that stays in a feed keeps the topic title and forum
+    name it was cached with. A move or split names the topics whose posts it
+    moved in `refresh_topics`, and their cached posts are written again.
 
     New posts and topics are added by their Celery tasks, which can run while
     this does. The keys those tasks write are watched, and if one changes
@@ -417,14 +423,15 @@ def resync():
                 for n in Forum.objects.values_list('id', flat=True)]
         conn = get_redis_connection()
         conn.transaction(
-                lambda pipe: _resync(pipe, public_forums, feed_keys),
+                lambda pipe: _resync(pipe, public_forums, feed_keys,
+                                     refresh_topics),
                 *feed_keys, UPDATED_TOPICS_SET_KEY, POST_COUNT_KEY,
                 TOPIC_COUNT_KEY)
     except redis.RedisError as e:
         logger.error(e)
 
 
-def _resync(pipe, public_forums, feed_keys):
+def _resync(pipe, public_forums, feed_keys, refresh_topics):
     """
     One attempt at resync(). `pipe` is watching the keys the new-post and
     new-topic tasks write, and reads through it run at once, until multi().
@@ -436,10 +443,12 @@ def _resync(pipe, public_forums, feed_keys):
     references = _references(feeds)
     counted = {int(member): score for member, score in
                pipe.zrange(POST_SET_KEY, 0, -1, withscores=True)}
-    arriving = Post.objects.filter(
-            id__in=set(references) - set(counted)).select_related(
-            'topic', 'topic__forum', 'user')
-    copies = {post.id: _serialize_post(post) for post in arriving}
+    arriving = Q(id__in=set(references) - set(counted))
+    if refresh_topics:
+        arriving |= Q(id__in=references, topic__in=refresh_topics)
+    copies = {post.id: _serialize_post(post)
+              for post in Post.objects.filter(arriving).select_related(
+                  'topic', 'topic__forum', 'user')}
 
     topics = {post.topic.id: _topic_content(post)
               for post in _expected_topic_posts(public_forums)}
