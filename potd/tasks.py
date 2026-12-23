@@ -5,9 +5,9 @@ Celery tasks for the POTD app.
 
 from celery import shared_task
 
-import potd.tools
+from potd import rotation
 
 
 @shared_task
 def pick_potd():
-    potd.tools.pick_potd()
+    rotation.pick()

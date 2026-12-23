@@ -23,7 +23,7 @@ from unittest.mock import patch
 from comments.models import Comment
 from downloads.models import AllowedExtension, Category, PendingDownload
 from forums.models import Forum, Post, Topic
-from potd.models import Current, Photo
+from potd.models import DailyPick, Photo
 
 
 PROXY = '172.19.0.7'        # what the request arrives with
@@ -52,7 +52,7 @@ class ProxiedClientAddressTests(TestCase):
     def test_comment_records_the_client(self):
         photo = Photo.objects.create(pk=8192, user=self.user,
                                      date_added=timezone.now())
-        Current.objects.create(pk=1, potd=photo)
+        DailyPick.objects.create(date=timezone.localdate(), photo=photo)
 
         with patch('comments.views.antispam.utils.spam_check', return_value=False):
             response = self.client.post(reverse('comments-post'), data={

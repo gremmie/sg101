@@ -5,7 +5,7 @@ there.
 
 ## Checklist
 
-- [ ] Step 1: Rotation rework
+- [x] Step 1: Rotation rework
 - [ ] Step 2: Descriptions, fields and admin cleanup
 - [ ] Step 3: Shared image processing and admin direct add
 - [ ] Prerequisite for Step 4: Brian creates the POTD bucket (design §8)

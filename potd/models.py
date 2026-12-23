@@ -9,7 +9,6 @@ from io import BytesIO
 
 from django.db import models
 from django.contrib.auth.models import User
-from django.core.validators import validate_comma_separated_integer_list
 from django.core.files.base import ContentFile
 from django.urls import reverse
 from django.utils import timezone
@@ -35,6 +34,12 @@ class Photo(models.Model):
                              on_delete=models.CASCADE)
     date_added = models.DateField()
     potd_count = models.IntegerField(default=0)
+    approved_at = models.DateTimeField(default=timezone.now, editable=False)
+    # None: approved, waiting to debut.
+    # 0: has debuted, and joins the rotation at the next reshuffle.
+    # 1 and up: its place in the current rotation.
+    rotation_position = models.IntegerField(null=True, editable=False,
+                                            db_index=True)
 
     class Meta:
         ordering = ('-date_added', '-caption')
@@ -53,7 +58,8 @@ class Photo(models.Model):
         super(Photo, self).save(*args, **kwargs)
 
     def can_comment_on(self):
-        return Current.objects.get_current_id() == self.id
+        current = DailyPick.objects.current_photo()
+        return current is not None and current.pk == self.pk
 
     def generate_thumb(self):
         if self.thumb:
@@ -89,93 +95,36 @@ class Photo(models.Model):
         }
 
 
-class CurrentManager(models.Manager):
+class DailyPickManager(models.Manager):
     """
-    Manager for the Current model.
+    Manager for the DailyPick model.
 
     """
-    def get_current_photo(self):
+    def current_photo(self):
         """
-        Retrieves the current photo object from the current record.
+        Returns the photo of the day, or None if there isn't one.
 
-        """
-        try:
-            c = self.get(pk=1)
-            return c.potd
-        except Current.DoesNotExist:
-            return None
-
-    def get_current_id(self):
-        """
-        Returns the ID of the current POTD from the current record.
+        This is the latest pick rather than today's, so that a photo stays up
+        if a day's pick is late.
 
         """
-        potd = self.get_current_photo()
-        if potd is not None:
-            return potd.pk
-        return None
+        pick = self.select_related('photo').order_by('-date').first()
+        return pick.photo if pick else None
 
 
-class Current(models.Model):
-    """This model simply stores the current POTD."""
-    potd = models.ForeignKey(Photo, on_delete=models.CASCADE)
+class DailyPick(models.Model):
+    """This model records which photo was the POTD on a given day."""
+    date = models.DateField(unique=True)
+    photo = models.ForeignKey(Photo, null=True, on_delete=models.SET_NULL)
+    # The photo's rotation_position when it was picked, None for a debut. The
+    # rotation resumes after the latest of these, so it has to outlive both the
+    # photo and the photo's own position, which changes at a reshuffle.
+    position = models.IntegerField(null=True)
 
-    objects = CurrentManager()
-
-    def __str__(self):
-        return u'%s' % self.potd
+    objects = DailyPickManager()
 
     class Meta:
-        verbose_name_plural = 'Current'
-
-
-class SequenceManager(models.Manager):
-    """
-    Manager for the Sequence model.
-
-    """
-    def insert_photo(self, photo_id):
-        """
-        Inserts the given photo_id just after the current photo so it
-        will appear as tomorrow's POTD.
-
-        """
-        current = Current.objects.get_current_id()
-        if current is not None:
-            s = self.get(pk=1)
-            seq = [int(x) for x in s.seq.split(',')]
-            if photo_id not in seq:
-                i = seq.index(current)
-                seq.insert(i + 1, photo_id)
-                s.seq = ','.join([str(x) for x in seq])
-                s.save()
-
-    def remove_photo(self, photo_id):
-        """
-        Removes a given photo id from the sequence of photos.
-
-        """
-        try:
-            s = self.get(pk=1)
-        except Sequence.DoesNotExist:
-            pass
-        else:
-            seq = [int(x) for x in s.seq.split(',')]
-            if photo_id in seq:
-                seq.remove(photo_id)
-                s.seq = ','.join([str(x) for x in seq])
-                s.save()
-
-
-class Sequence(models.Model):
-    """This model stores the sequence of photos for the POTD."""
-    seq = models.CharField(max_length=4096,
-            validators=[validate_comma_separated_integer_list])
-
-    objects = SequenceManager()
+        ordering = ('-date', )
 
     def __str__(self):
-        return u'POTD Sequence %d' % self.id
-
-    class Meta:
-        verbose_name_plural = 'Sequence'
+        return '%s: %s' % (self.date, self.photo)

@@ -12,7 +12,7 @@ from django.utils import timezone
 from unittest.mock import ANY, call, patch
 
 from comments.models import Comment, CommentFlag
-from potd.models import Current, Photo
+from potd.models import DailyPick, Photo
 
 
 class PostCommentTestCase(TestCase):
@@ -25,11 +25,7 @@ class PostCommentTestCase(TestCase):
         potd1.save()
         potd2 = Photo(pk=8192, user=self.user, date_added=timezone.now())
         potd2.save()
-        # potd.Current is a singleton row the app fetches by pk=1 (that is
-        # what production holds); pin it rather than rely on the id the
-        # database happens to assign.
-        current = Current(pk=1, potd=potd2)
-        current.save()
+        DailyPick.objects.create(date=timezone.localdate(), photo=potd2)
 
     def test_no_ctype_or_object(self):
         response = self.client.post(self.post_url, data={})

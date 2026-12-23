@@ -26,7 +26,6 @@ FakeStory = namedtuple('FakeStory', ['submitter'])
 MUTED = [
     (Link, 'weblinks.receivers'),
     (Download, 'downloads.receivers'),
-    (Photo, 'potd.receivers'),
     (Link, 'search.receivers'),
     (Download, 'search.receivers'),
     (Story, 'search.receivers'),
