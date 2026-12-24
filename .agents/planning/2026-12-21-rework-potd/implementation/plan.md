@@ -6,7 +6,7 @@ there.
 ## Checklist
 
 - [x] Step 1: Rotation rework
-- [ ] Step 2: Descriptions, fields and admin cleanup
+- [x] Step 2: Descriptions, fields and admin cleanup
 - [ ] Step 3: Shared image processing and admin direct add
 - [ ] Prerequisite for Step 4: Brian creates the POTD bucket (design §8)
 - [ ] Step 4: Our own S3 storage class
@@ -85,16 +85,15 @@ waits for the reshuffle.
 
 ## Step 2: Descriptions, fields and admin cleanup
 
-**Objective.** New descriptions become Markdown, rendered to
-`description_html`. Legacy HTML is kept as it is. TinyMCE goes from the POTD
+**Objective.** New descriptions become Markdown, rendered when
+shown. Legacy HTML is kept as it is. TinyMCE goes from the POTD
 admin (§4.3, §4.8, §5.2, R5.5, R5.6).
 
 **Guidance.**
-- Add `description_html`. A data migration moves each `description` into it
-  unchanged and blanks the source; reversible.
-- `save()` re-renders only on add or when `description` changed since
-  `from_db()`.
-- Templates (`view.html`, OGP description if used) render `description_html`.
+- Rename `description` to `legacy_description` and add a blank `description` for
+  Markdown; reversible.
+- `Photo.description_html` is a property: the Markdown rendered on each use, or
+  the legacy HTML when there is none. `view.html` uses it.
 - `date_added` → `DateTimeField`. Add `rights_confirmed` (default `False`).
 - `PhotoAdmin`: remove the TinyMCE `Media`, add Markdown help text and a
   read-only "Legacy description (HTML)" field shown only for legacy rows.

@@ -1,10 +1,10 @@
-"""Tests for moving the old photo sequence into the rotation.
+"""Tests for the migrations that move data.
 
-The tables being moved out of no longer exist in a freshly migrated database,
-so these step the app back to the schema that had them and forward again. All
-of it happens inside the test's transaction and is rolled back with it.
+What they move out of no longer exists in a freshly migrated database, so these
+step the app back to the schema that had it and forward again. All of it happens
+inside the test's transaction and is rolled back with it.
 """
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from django.db import connection
 from django.db.migrations.executor import MigrationExecutor
@@ -15,11 +15,12 @@ from potd import rotation
 from potd.models import DailyPick, Photo
 
 BOTH = [('potd', '0002_photo_rotation_dailypick')]
-MOVED = [('potd', '0003_sequence_to_rotation')]
-LATEST = [('potd', '0004_delete_current_sequence')]
+HTML = [('potd', '0004_delete_current_sequence')]
 
 
-def migrate(target):
+def migrate(target=None):
+    """Migrate potd to target, by default the latest, and return its models."""
+    target = target or MigrationExecutor(connection).loader.graph.leaf_nodes('potd')
     # Postgres will not alter a table with foreign key checks still pending.
     with connection.cursor() as cursor:
         cursor.execute('SET CONSTRAINTS ALL IMMEDIATE')
@@ -44,7 +45,7 @@ class SequenceToRotationTests(TestCase):
             pk=1, potd_id=self.ids[current])
 
     def forward(self):
-        migrate(LATEST)
+        migrate()
 
     def tomorrow(self, n=1):
         return timezone.localdate() + timedelta(days=n)
@@ -107,3 +108,45 @@ class SequenceToRotationTests(TestCase):
 
         self.assertEqual(current, 3)
         self.assertEqual(order, [2, 3, 1, 0])
+
+
+class DescriptionAndDateTests(TestCase):
+
+    TEXT = '<p>Surf\'s <a href="http://example.com/?a=1&amp;b=2">up</a></p>'
+
+    def setUp(self):
+        apps = migrate(HTML)
+        user = apps.get_model('auth', 'User').objects.create(username='u')
+        self.old = apps.get_model('potd', 'Photo').objects
+        # One date on either side of daylight saving time.
+        self.dates = [date(2015, 2, 3), date(2015, 7, 4)]
+        self.ids = [self.old.create(photo='x.jpg', caption='c', user=user,
+                                    description=self.TEXT, date_added=added).pk
+                    for added in self.dates]
+
+    def test_the_html_is_kept_and_the_markdown_starts_empty(self):
+        migrate()
+
+        photo = Photo.objects.get(pk=self.ids[0])
+        self.assertEqual(photo.legacy_description, self.TEXT)
+        self.assertEqual(photo.description, '')
+
+    def test_the_date_added_is_the_same_day_here(self):
+        migrate()
+
+        added = [timezone.localtime(Photo.objects.get(pk=pk).date_added)
+                 for pk in self.ids]
+        self.assertEqual([a.date() for a in added], self.dates)
+        self.assertEqual({a.hour for a in added}, {0})
+
+    def test_it_reverses(self):
+        migrate()
+        # An evening here is already the next day in UTC.
+        Photo.objects.filter(pk=self.ids[1]).update(
+            date_added=timezone.make_aware(datetime(2015, 7, 4, 21, 0)))
+
+        old = migrate(HTML).get_model('potd', 'Photo').objects
+
+        self.assertEqual([old.get(pk=pk).date_added for pk in self.ids],
+                         self.dates)
+        self.assertEqual(old.get(pk=self.ids[0]).description, self.TEXT)

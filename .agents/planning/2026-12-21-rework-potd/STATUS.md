@@ -8,8 +8,8 @@ One claim, one home; a section is about one step, and it gets closed.
 
 ## Step 1: Rotation rework
 
-Branch `potd-rotation`, cut from `main` at `075eb3e9`. Not yet deployed; it has
-migrations, so it needs `make prod-deploy`.
+Commit `c059bc36`, **deployed 2026-12-23**. That evening production showed the
+same photo as before the deploy, with photo 28 next.
 
 **What changed.** `potd/rotation.py` replaces `potd/tools.py`, and
 `potd/receivers.py` is gone. `Photo` gains `approved_at` and
@@ -43,3 +43,35 @@ already has one.
 - 30 deliberate defects: 29 caught. The survivor drops the check for an
   existing pick, and the unique date then gives the same answer. One defect was
   caught only after the migration test was tightened to pin positions from 1.
+
+## Step 2: Descriptions, fields and admin cleanup
+
+Branch `potd-markdown`, cut from `main` at `c059bc36`. Not yet deployed; it has
+a migration, so it needs `make prod-deploy`.
+
+**What changed.** `Photo.description` is Markdown and optional. The HTML it held
+is in `legacy_description`. `Photo.description_html` is a property that renders
+the Markdown, or returns the legacy HTML when there is none. `date_added` has a
+time, `rights_confirmed` is new, and the POTD admin no longer loads TinyMCE.
+One migration, 0005.
+
+**The rendered HTML is not stored**, where the design had stored it. The
+decision is in `idea-honing.md`; the design and plan are corrected to match.
+
+**`date_added` is converted with explicit SQL.** Django's own conversion runs in
+a UTC session and reads each date as midnight UTC: 2015-02-03 came out as
+2015-02-02 18:00 in Chicago, so every photo would have shown the day before.
+
+**Markdown descriptions are left-aligned in a block centered under the photo**
+(`.potd-description`). Brian found while testing that the page's centering put
+list bullets and quote bars at the far left, away from their text. One-line
+descriptions look the same as before, and legacy descriptions stay centered. No
+sideways scroll at 320 or 400 px.
+
+**Reversing 0005 drops any Markdown written since**; the legacy HTML and the
+dates come back exactly.
+
+**Measured on the dev database, 2026-12-23.** After migrating, 0 of 575
+descriptions and 0 of 575 dates differed. After reversing, the data was
+byte-identical to the original. Rendering takes 1.1 ms for 300 characters and
+3.2 ms for 1,100, with no queries. 17 deliberate defects, all caught.

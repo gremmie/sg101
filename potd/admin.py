@@ -2,7 +2,6 @@
 This file contains the admin definitions for the POTD application.
 """
 from django.contrib import admin
-from django.conf import settings
 from django.utils.html import format_html
 
 from potd.models import Photo
@@ -13,14 +12,19 @@ IMG_TAG = '<img src="{}" alt="thumbnail" />'
 
 
 class PhotoAdmin(admin.ModelAdmin):
-    fields = ['photo', 'caption', 'description', 'user', 'potd_count']
+    fields = ['photo', 'caption', 'description', 'rights_confirmed', 'user',
+              'potd_count']
+    readonly_fields = ['legacy_description']
     raw_id_fields = ['user']
     list_display = ['__str__', 'thumbnail', 'approved_at', 'rotation_position']
     actions = ['regen_thumbnail']
-    search_fields = ['caption', 'description']
+    search_fields = ['caption', 'description', 'legacy_description']
 
-    class Media:
-        js = settings.GPP_THIRD_PARTY_JS['tiny_mce']
+    def get_fields(self, request, obj=None):
+        fields = list(super().get_fields(request, obj))
+        if obj and obj.legacy_description:
+            fields.insert(fields.index('description') + 1, 'legacy_description')
+        return fields
 
     def thumbnail(self, obj):
         return format_html(IMG_TAG, obj.thumb.url)

@@ -54,7 +54,7 @@ class PotdAdminTests(TestCase):
             response = self.client.post(reverse('admin:potd_photo_add'), {
                 'photo': SimpleUploadedFile('new.jpg',
                                             jpeg_bytes(size=(400, 300))),
-                'caption': 'New one', 'description': 'text',
+                'caption': 'New one', 'description': '',
                 'user': self.admin.pk, 'potd_count': 0})
 
         self.assertEqual(response.status_code, 302)
@@ -81,3 +81,48 @@ class PotdAdminTests(TestCase):
                     reverse('admin:potd_dailypick_delete', args=[self.pick.pk])):
             with self.subTest(url=url):
                 self.assertEqual(self.client.post(url, {}).status_code, 403)
+
+    def change_page(self, photo):
+        return self.client.get(
+            reverse('admin:potd_photo_change', args=[photo.pk]))
+
+    def test_the_description_is_a_plain_text_box(self):
+        response = self.change_page(self.other)
+
+        self.assertContains(response, 'name="description"')
+        self.assertContains(response, 'Markdown')
+        self.assertNotContains(response, 'tiny_mce')
+
+    def test_an_old_description_is_shown_but_cannot_be_edited(self):
+        old = make_photo(3, legacy_description='<p>Old</p>')
+
+        response = self.change_page(old)
+
+        self.assertContains(response, 'Legacy description (HTML)')
+        self.assertContains(response, '&lt;p&gt;Old&lt;/p&gt;')
+        self.assertNotContains(response, 'name="legacy_description"')
+
+    def test_a_photo_without_an_old_description_does_not_mention_one(self):
+        self.assertNotContains(self.change_page(self.other), 'Legacy')
+
+    def test_editing_an_old_photo_keeps_its_description(self):
+        old = make_photo(3, legacy_description='<p>Old</p>')
+
+        self.client.post(
+            reverse('admin:potd_photo_change', args=[old.pk]), {
+                'caption': 'New title', 'description': '',
+                'rights_confirmed': 'on', 'user': old.user_id, 'potd_count': 4})
+
+        old.refresh_from_db()
+        self.assertEqual((old.caption, old.rights_confirmed), ('New title', True))
+        self.assertEqual(old.description_html, '<p>Old</p>')
+
+    def test_search_covers_both_kinds_of_description(self):
+        make_photo(3, caption='A', legacy_description='<p>reverb</p>')
+        make_photo(4, caption='B', description='reverb')
+
+        response = self.client.get(reverse('admin:potd_photo_changelist'),
+                                   {'q': 'reverb'})
+
+        self.assertEqual({p.caption for p in response.context['cl'].result_list},
+                         {'A', 'B'})

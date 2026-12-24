@@ -42,7 +42,7 @@
 </div>
 <div class="row">
    <div class="columns">
-      <div class="text-center member-content">{{ potd.description|safe }}</div>
+      <div class="{% if potd.description %}potd-description{% else %}text-center{% endif %} member-content">{{ potd.description_html }}</div>
    </div>
 </div>
 <div class="row">

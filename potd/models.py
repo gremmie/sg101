@@ -12,6 +12,9 @@ from django.contrib.auth.models import User
 from django.core.files.base import ContentFile
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.safestring import mark_safe
+
+from core.markup import site_markup
 
 POTD_THUMB_WIDTH = 120
 
@@ -28,11 +31,18 @@ class Photo(models.Model):
     """Model to represent a POTD"""
     photo = models.ImageField(upload_to='potd/%Y/%m/%d')
     thumb = models.ImageField(upload_to='potd/%Y/%m/%d/thumbs', blank=True, null=True)
-    caption = models.CharField(max_length=128)
-    description = models.TextField()
+    caption = models.CharField('title', max_length=128)
+    description = models.TextField(blank=True,
+            help_text='Optional. Markdown, as in a forum post.')
+    # Descriptions were HTML before they were Markdown. This is shown for a
+    # photo that has no Markdown description.
+    legacy_description = models.TextField('Legacy description (HTML)',
+                                          blank=True, editable=False)
     user = models.ForeignKey(User, related_name='potd_set',
                              on_delete=models.CASCADE)
-    date_added = models.DateField()
+    date_added = models.DateTimeField()
+    rights_confirmed = models.BooleanField(default=False,
+            help_text='The member took this photo or has permission to share it.')
     potd_count = models.IntegerField(default=0)
     approved_at = models.DateTimeField(default=timezone.now, editable=False)
     # None: approved, waiting to debut.
@@ -56,6 +66,17 @@ class Photo(models.Model):
             self.date_added = timezone.now()
 
         super(Photo, self).save(*args, **kwargs)
+
+    @property
+    def description_html(self):
+        """
+        The description, ready for a template. Markdown is rendered and
+        sanitized here on each use. The legacy HTML was written by the admins
+        and is trusted as it is.
+
+        """
+        return mark_safe(site_markup(self.description) if self.description
+                         else self.legacy_description)
 
     def can_comment_on(self):
         current = DailyPick.objects.current_photo()

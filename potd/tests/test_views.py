@@ -1,5 +1,5 @@
-"""Tests for what the site shows as today's photo."""
-from datetime import timedelta
+"""Tests for the photo of the day pages."""
+from datetime import datetime, timedelta
 
 from django.template import Context, Template
 from django.test import TestCase
@@ -54,3 +54,53 @@ class TodaysPhotoTests(TestCase):
                 response = self.client.get(reverse('potd-view'))
                 self.assertContains(response, "there doesn't seem to be a photo")
                 self.assertFalse(self.new.can_comment_on())
+
+
+class DescriptionTests(TestCase):
+
+    LEGACY = ('<p dir="ltr">Photo by <span class="x">'
+              '<a href="http://example.com/" target="_blank">Al</a></span></p>')
+
+    def page(self, **fields):
+        photo = make_photo(1, **fields)
+        return self.client.get(reverse('potd-archive', args=[photo.pk]))
+
+    def test_markdown_is_rendered(self):
+        response = self.page(description='Played *loud*')
+
+        self.assertContains(response, 'Played <em>loud</em>')
+
+    def test_unsafe_html_in_the_markdown_is_removed(self):
+        response = self.page(
+            description='Hi <script>alert("x")</script>'
+                        '<b onclick="alert(1)">there</b>')
+
+        self.assertContains(response, '<b>there</b>')
+        self.assertNotContains(response, 'alert("x")</script>')
+        self.assertNotContains(response, 'onclick="alert(1)"')
+
+    def test_an_old_description_is_served_untouched(self):
+        self.assertContains(self.page(legacy_description=self.LEGACY),
+                            self.LEGACY)
+
+    def test_markdown_takes_the_place_of_an_old_description(self):
+        response = self.page(description='New words',
+                             legacy_description=self.LEGACY)
+
+        self.assertContains(response, 'New words')
+        self.assertNotContains(response, self.LEGACY)
+
+    def test_only_an_old_description_is_centered(self):
+        self.assertContains(self.page(description='New'),
+                            '<div class="potd-description member-content">')
+        self.assertContains(self.page(legacy_description=self.LEGACY),
+                            '<div class="text-center member-content">')
+
+    def test_no_description_at_all(self):
+        self.assertContains(self.page(), 'member-content"></div>')
+
+    def test_the_date_shown_is_the_local_one(self):
+        response = self.page(
+            date_added=timezone.make_aware(datetime(2026, 7, 4, 21, 0)))
+
+        self.assertContains(response, 'on 04 July 2026')

@@ -80,15 +80,15 @@ Consolidated from `idea-honing.md` (Q1–Q11 and the amendments).
 ### 2.5 Submission form (Q5)
 
 - R5.1 **Title**: required, plain text, 128 characters.
-- R5.2 **Description**: optional, site Markdown, rendered to a sibling HTML
-  field at save time.
+- R5.2 **Description**: optional, site Markdown, rendered when the page is
+  shown. The HTML is not stored.
 - R5.3 **Rights confirmation**: a required checkbox confirming the member took
   the photo or has permission to share it.
 - R5.4 The admin may edit title and description before approving.
 - R5.5 **Legacy descriptions stay as HTML.** Existing photos get a blank
-  Markdown description, and their HTML is kept as the rendered description,
-  displayed unchanged. Saving a legacy photo must not wipe its HTML. Typing
-  Markdown into one replaces the HTML from then on. The admin shows the legacy
+  Markdown description, and their HTML moves to `legacy_description`, which is
+  displayed unchanged whenever `description` is blank. Nothing overwrites it, so
+  clearing a photo's Markdown brings it back. The admin shows the legacy
   HTML read-only for reference. No HTML-to-Markdown converter.
 - R5.6 **No TinyMCE** in the POTD admin; the description is a plain textarea
   with Markdown help. (TinyMCE stays for `news` and `bulletins`.)
@@ -291,18 +291,11 @@ class PhotoBase(models.Model):
     thumb = models.ImageField(storage=potd_storage, upload_to=..., blank=True)
     caption = models.CharField('title', max_length=128)
     description = models.TextField(blank=True)        # Markdown source
-    description_html = models.TextField(blank=True)   # rendered at save()
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name=...)
     date_added = models.DateTimeField()                # submission time
     rights_confirmed = models.BooleanField(default=False)
     class Meta: abstract = True
-    def save(...):
-        # Re-render only when the Markdown source changed, so a legacy photo
-        # (blank source, HTML in description_html) keeps its HTML when saved.
-        if self._state.adding or self.description != self._loaded_description:
-            self.description_html = site_markup(self.description)
-        super().save(...)
-    # _loaded_description is captured in from_db()
+    # description_html: a property, site_markup(description)
 
 class PendingPhoto(PhotoBase):           # related_name='pending_potd_set'
     photo upload_to 'potd/pending/%Y/%m/%d', thumb 'potd/pending/%Y/%m/%d/thumbs'
@@ -312,6 +305,8 @@ class PendingPhoto(PhotoBase):           # related_name='pending_potd_set'
 class Photo(PhotoBase):                  # related_name='potd_set' (unchanged)
     photo upload_to 'potd/%Y/%m/%d', thumb 'potd/%Y/%m/%d/thumbs'  (unchanged)
     potd_count = models.IntegerField(default=0)                     (unchanged)
+    legacy_description = models.TextField(blank=True, editable=False)   # HTML
+    # description_html falls back to legacy_description when there's no Markdown
     approved_at = models.DateTimeField(db_index=True)
     rotation_position = models.IntegerField(null=True, db_index=True)
     # NULL  = approved, waiting to debut (the queue)
@@ -334,12 +329,10 @@ Notes:
   renaming a field that templates, admin and tests use. `Photo.description`
   changes meaning (HTML → Markdown source); the legacy migration (§5.2) moves
   the existing HTML out of it.
-- **Templates render `description_html`** (`|safe`), for new and legacy rows
-  alike. New rows' HTML comes from `site_markup`, which sanitises with
-  `clean_html`; legacy rows' HTML is the admin-authored HTML served today.
-- **Clearing a legacy description** isn't possible by blanking the source,
-  because it's already blank and so unchanged. Typing any Markdown replaces
-  it. This is an accepted edge.
+- **`description_html` is a property**, not a column. It renders and sanitises
+  the Markdown on each use (about 1 ms for 300 characters, no queries, measured
+  2026-12-23), or returns `legacy_description` as it is. A stored copy would go
+  stale whenever the rendering rules changed.
 - **`date_added` becomes a `DateTimeField`.** Existing dates convert at
   midnight local time. The template shows it with `|date:"d F Y"` as now.
 - **`rights_confirmed`** is `True` on everything submitted through the form or
@@ -514,7 +507,7 @@ tests pin selectors and computed colours in `main.min.css`.
 - **`PhotoAdmin`**:
   - uses `PhotoAdminForm`; **the TinyMCE `Media` class is removed**, and the
     description is a plain textarea with Markdown help;
-  - for a legacy photo (blank source, non-blank `description_html`), a
+  - for a legacy photo (non-blank `legacy_description`), a
     read-only **"Legacy description (HTML)"** field shows the stored HTML as
     text, for reference when rewriting;
   - `list_display`: title, thumbnail, user, `approved_at`, `rotation_position`,
@@ -566,9 +559,10 @@ Reverse: rebuild `Sequence.seq` from positions ordered ascending, and
 
 ### 5.2 Legacy descriptions (data)
 
-- Add `description_html`. A data migration copies each existing `description`
-  (TinyMCE HTML) into `description_html` **unchanged** and blanks
-  `description`. Reverse: copy back.
+- `description` (TinyMCE HTML) is **renamed** to `legacy_description`, and a new
+  blank `description` is added. Reversing drops any Markdown written since.
+- `date_added` is converted with explicit SQL in `TIME_ZONE`. Django's own
+  conversion reads each date as midnight UTC, which is the evening before here.
 - No conversion and no sanitising pass: the page keeps serving exactly the
   HTML it serves today.
 - Why no converter: measured 2026-12-21, feeding the HTML through the site's
@@ -613,7 +607,7 @@ erDiagram
         file thumb
         string caption
         text description
-        text description_html
+        text legacy_description
         datetime date_added
         datetime approved_at
         int rotation_position "NULL queued, 0 debuted, 1..N cycle"
@@ -626,7 +620,6 @@ erDiagram
         file thumb
         string caption
         text description
-        text description_html
         datetime date_added
         bool rights_confirmed
         inet ip_address
@@ -681,7 +674,7 @@ erDiagram
 - **Migrations**: test the rotation data migration on a fixture with a known
   `Sequence` and `Current`: the next pick after migrating is the photo that
   followed `Current`. Test the reverse. Test the legacy-description migration
-  (HTML moved to `description_html`, source blanked, reversible), and that
+  (HTML moved to `legacy_description`, source blanked, reversible), and that
   saving a legacy photo without touching its description keeps the HTML,
   while typing Markdown replaces it.
 - **Moderation**: approve (row moved, files moved, badge awarded once, email

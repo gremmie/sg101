@@ -287,3 +287,12 @@ too. The view is `login_required`, so a logged-out click goes to the login page
 and returns to the form. Showing it to everyone makes the feature discoverable
 and gives visitors a reason to register; hiding a link wouldn't protect the
 view in any case.
+
+### Q5 amended again, 2026-12-23: the rendered HTML is not stored
+
+**Decision (Brian):** `description` holds Markdown only and is rendered when the
+page is shown. The old HTML moves to `legacy_description`, which is shown when
+`description` is blank. This replaces the stored `description_html` and the
+re-render-only-when-changed rule above. The reason: a stored copy goes stale
+when the rendering rules change. The forums keep theirs, where a page renders
+many posts at once.

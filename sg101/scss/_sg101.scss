@@ -53,6 +53,15 @@ h2 {
    overflow-wrap: anywhere;
 }
 
+// A photo of the day's Markdown description. The block shrinks to its text and
+// is centered under the photo, so one line looks centered while lists, quotes
+// and paragraphs still read from the left.
+.potd-description {
+   width: fit-content;
+   max-width: rem-calc(720);
+   margin: 0 auto;
+}
+
 .inline-bullet-list {
    li {
       display: inline-block;
