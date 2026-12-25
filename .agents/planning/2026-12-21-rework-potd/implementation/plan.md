@@ -7,7 +7,7 @@ there.
 
 - [x] Step 1: Rotation rework
 - [x] Step 2: Descriptions, fields and admin cleanup
-- [ ] Step 3: Shared image processing and admin direct add
+- [x] Step 3: Shared image processing and admin direct add
 - [ ] Prerequisite for Step 4: Brian creates the POTD bucket (design §8)
 - [ ] Step 4: Our own S3 storage class
 - [ ] Step 5: S3 cutover

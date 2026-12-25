@@ -74,6 +74,7 @@ import core.images.upload  # noqa: E402
 from core.s3 import S3Bucket, bucket_url_prefix  # noqa: E402
 from core.tests.images.imagemakers import (jpeg_bytes,  # noqa: E402
                                            oriented_jpeg_bytes, png_bytes)
+from potd.forms import PhotoAdminForm  # noqa: E402
 from potd.models import Photo  # noqa: E402
 from user_photos.models import Photo as UserPhoto  # noqa: E402
 from user_photos.storage import delete_photos  # noqa: E402
@@ -209,14 +210,20 @@ def main(with_s3=False):
     check('JPEG user photo + thumbnail',
           lambda: user_photo('shot.jpg', jpeg_bytes(size=(1000, 800)), 'JPEG'))
 
-    print('\n== photo of the day (potd.models.Photo.generate_thumb)')
+    print('\n== photo of the day (potd.forms.PhotoAdminForm)')
 
     def potd(name, data, fmt):
-        photo = Photo(photo=SimpleUploadedFile(name, data),
-                      caption='image smoke', description='image smoke',
-                      user=created['user'])
-        photo.save()
+        form = PhotoAdminForm(
+            {'caption': 'image smoke', 'description': 'image smoke',
+             'user': created['user'].pk, 'potd_count': 0,
+             'rights_confirmed': 'on'},
+            {'photo': SimpleUploadedFile(name, data)})
+        assert form.is_valid(), form.errors.as_text()
+        photo = form.save()
         created['potd'] = photo
+        with photo.photo.open('rb') as f:
+            image = opened(f.read())
+        assert image.size == (1600, 1200), image.size
         with photo.thumb.open('rb') as f:
             image = opened(f.read())
         assert image.format == fmt, '%s != %s' % (image.format, fmt)
@@ -227,9 +234,9 @@ def main(with_s3=False):
         return result
 
     check('PNG photo of the day',
-          lambda: potd('potd.png', png_bytes(size=(600, 450)), 'PNG'))
+          lambda: potd('potd.png', png_bytes(size=(1800, 1350)), 'PNG'))
     check('JPEG photo of the day',
-          lambda: potd('potd.jpg', jpeg_bytes(size=(600, 450)), 'JPEG'))
+          lambda: potd('potd.jpg', jpeg_bytes(size=(1800, 1350)), 'JPEG'))
 
     if with_s3:
         s3_main(client)

@@ -5,7 +5,6 @@ The image can be resized and a thumbnail can be generated and uploaded as well.
 """
 from base64 import b64encode
 import logging
-from io import BytesIO
 import os
 import os.path
 import shutil
@@ -14,9 +13,8 @@ import uuid
 from django.conf import settings
 from django.contrib.sites.models import Site
 from django.utils import timezone
-from PIL import Image
 
-from .utils import orient_image
+from .process import prepare_image
 from core.s3 import S3Bucket
 
 
@@ -49,20 +47,21 @@ def process_upload(user, filename):
     return (url, thumb_url)
 
 
-def exceeds(size, limit):
-    """True if either side of a (width, height) size is over the limit's.
-
-    Not size > limit: tuples compare lexicographically, which would look only
-    at the widths unless they were equal.
-    """
-    width, height = size
-    max_width, max_height = limit
-    return width > max_width or height > max_height
-
-
 def make_key():
     """Generate a random key suitable for a filename"""
     return b64encode(uuid.uuid4().bytes, b'-_').rstrip(b'=').decode('ascii')
+
+
+def _process_file(filename, new_size, thumb_size):
+    """Orient and resize the image file in place.
+
+    Returns the bytes of its thumbnail, or None if thumb_size is None.
+    """
+    with open(filename, 'rb') as fp:
+        prepared = prepare_image(fp, max_size=new_size, thumb_size=thumb_size)
+    with open(filename, 'wb') as fp:
+        fp.write(prepared.image)
+    return prepared.thumb
 
 
 def upload(filename, bucket, metadata=None, new_size=None, thumb_size=None):
@@ -96,28 +95,7 @@ def upload(filename, bucket, metadata=None, new_size=None, thumb_size=None):
     unique_key = make_key()
     ext = os.path.splitext(filename)[1]
 
-    # Re-orient if necessary
-    image = Image.open(filename)
-    changed, image = orient_image(image)
-    if changed:
-        image.save(filename)
-
-    # Resize image if necessary
-    if new_size:
-        image = Image.open(filename)
-        if exceeds(image.size, new_size):
-            logger.debug('Resizing from {} to {}'.format(image.size, new_size))
-            image.thumbnail(new_size, Image.Resampling.LANCZOS)
-            image.save(filename)
-
-    # Create thumbnail if necessary
-    thumb = None
-    if thumb_size:
-        logger.debug('Creating thumbnail {}'.format(thumb_size))
-        image = Image.open(filename)
-        image.thumbnail(thumb_size, Image.Resampling.LANCZOS)
-        thumb = BytesIO()
-        image.save(thumb, format=image.format)
+    thumb = _process_file(filename, new_size, thumb_size)
 
     # Upload images to S3
     file_key = unique_key + ext
@@ -128,9 +106,7 @@ def upload(filename, bucket, metadata=None, new_size=None, thumb_size=None):
     if thumb:
         logging.debug('Uploading thumbnail')
         thumb_key = '{}t{}'.format(unique_key, ext)
-        thumb_url = bucket.upload_from_string(thumb_key,
-                                              thumb.getvalue(),
-                                              metadata)
+        thumb_url = bucket.upload_from_string(thumb_key, thumb, metadata)
 
     logger.info('Completed processing image file: %s', filename)
 
@@ -138,28 +114,7 @@ def upload(filename, bucket, metadata=None, new_size=None, thumb_size=None):
 
 
 def _process_local_upload(filename, new_size=None, thumb_size=None):
-    # Re-orient if necessary
-    image = Image.open(filename)
-    changed, image = orient_image(image)
-    if changed:
-        image.save(filename)
-
-    # Resize image if necessary
-    if new_size:
-        image = Image.open(filename)
-        if exceeds(image.size, new_size):
-            logger.debug('Resizing from {} to {}'.format(image.size, new_size))
-            image.thumbnail(new_size, Image.Resampling.LANCZOS)
-            image.save(filename)
-
-    # Create thumbnail if necessary
-    thumb = None
-    if thumb_size:
-        logger.debug('Creating thumbnail {}'.format(thumb_size))
-        image = Image.open(filename)
-        image.thumbnail(thumb_size, Image.Resampling.LANCZOS)
-        thumb = BytesIO()
-        image.save(thumb, format=image.format)
+    thumb = _process_file(filename, new_size, thumb_size)
 
     # Copy file and thumbnail to our user upload files directory.
     upload_dir = os.path.join(settings.MEDIA_ROOT,
@@ -176,9 +131,8 @@ def _process_local_upload(filename, new_size=None, thumb_size=None):
     os.chmod(image_path, perms)
 
     if thumb:
-        thumb.seek(0)
         with open(thumb_path, 'wb') as out:
-            out.write(thumb.getvalue())
+            out.write(thumb)
         os.chmod(thumb_path, perms)
 
     # Generate URLs for the image and thumb.

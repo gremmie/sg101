@@ -218,7 +218,7 @@ class _RecordingBucket(object):
 
 
 class UploadToS3RealImageTestCase(unittest.TestCase):
-    """upload(), the S3 path, has its own copy of the resize test."""
+    """upload(), the S3 path, resizes the file before sending it."""
 
     def setUp(self):
         self.source_dir = tempfile.mkdtemp()
@@ -242,7 +242,7 @@ class UploadToS3RealImageTestCase(unittest.TestCase):
 class FormatAfterScalingTestCase(unittest.TestCase):
     """Lock down the .format behaviour two call sites are built around.
 
-    potd.models.Photo.generate_thumb() and bio.forms.UploadAvatarForm both
+    core.images.process.prepare_image() and bio.forms.UploadAvatarForm both
     capture image.format one line *before* they scale, because the scaling
     helpers return new images that have lost it. That ordering looks arbitrary
     and is one tidy-up away from breaking, so the contract it depends on is

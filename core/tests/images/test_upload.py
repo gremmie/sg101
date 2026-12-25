@@ -1,138 +1,90 @@
+"""Tests for where process_upload() puts an image and what it calls it."""
 import datetime
+import os
+import shutil
+import stat
+import tempfile
 import unittest
+from unittest.mock import Mock, call, patch
 
-from unittest.mock import patch, call, mock_open, Mock
+from django.test import override_settings
+
 from core.images.upload import process_upload
+from core.tests.images.imagemakers import opened, oriented_jpeg_bytes
+
 
 class ProcessUploadTestCase(unittest.TestCase):
 
+    def setUp(self):
+        self.media_root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.media_root, ignore_errors=True)
+        os.mkdir(os.path.join(self.media_root, 'user_upload'))
+        self.filename = os.path.join(self.media_root, 'image.jpg')
+        with open(self.filename, 'wb') as f:
+            f.write(oriented_jpeg_bytes(orientation=6, size=(1000, 800)))
+
     @patch('core.images.upload.Site.objects.get_current')
-    @patch('core.images.upload.os.chmod')
     @patch('core.images.upload.uuid')
-    @patch('core.images.upload.shutil')
-    @patch('core.images.upload.BytesIO')
-    @patch('core.images.upload.orient_image')
-    @patch('core.images.upload.Image')
-    @patch('core.images.upload.settings.SITE_SCHEME', new='https')
-    @patch('core.images.upload.settings.USER_PHOTOS_LOCAL_UPLOAD', new=True)
-    @patch('core.images.upload.settings.MEDIA_ROOT', new='/media')
-    @patch('core.images.upload.settings.USER_PHOTOS_LOCAL_UPLOAD_DIR', new='user_upload')
-    def test_local_upload(self, image_mock, orient_mock, bytes_mock,
-                          shutil_mock, uuid_mock, chmod_mock, current_mock):
-        filename = 'image.jpg'
-        orient_mock.return_value = (True, image_mock.open)
-
-        image = Mock()
-        image.size = (2000, 2000)
-        image_mock.open.return_value = image
-
+    def test_local_upload(self, uuid_mock, current_mock):
         uuid_mock.uuid4().hex = 'deadbeef'
+        current_mock.return_value = Mock(domain='site.com')
 
-        site_mock = Mock()
-        site_mock.configure_mock(name='Site', domain='site.com')
-        current_mock.return_value = site_mock
+        with override_settings(SITE_SCHEME='https', MEDIA_URL='/media/',
+                               MEDIA_ROOT=self.media_root,
+                               USER_PHOTOS_LOCAL_UPLOAD=True,
+                               USER_PHOTOS_LOCAL_UPLOAD_DIR='user_upload'):
+            result = process_upload(None, self.filename)
 
-        open_mock = mock_open()
-        with patch('builtins.open', open_mock):
-            result = process_upload(None, filename)
-
-        self.assertEqual(image_mock.open.mock_calls, [
-            call(filename),
-            call.save(filename),
-            call(filename),
-            call().thumbnail((660, 720), image_mock.Resampling.LANCZOS),
-            call().save(filename),
-            call(filename),
-            call().thumbnail((120, 120), image_mock.Resampling.LANCZOS),
-            call().save(bytes_mock(), format=image.format),
-        ])
-        orient_mock.assert_called_with(image_mock.open())
-
-        expected_path = '/media/user_upload/deadbeef.jpg'
-        expected_thumb_path = '/media/user_upload/deadbeeft.jpg'
-        shutil_mock.copy.assert_called_once_with(filename, expected_path)
-        self.assertEqual(chmod_mock.mock_calls, [
-            call(expected_path, 0o644),
-            call(expected_thumb_path, 0o644),
-        ])
-
-        bytes_mock().seek.assert_called_once_with(0)
-        self.assertEqual(open_mock.mock_calls, [
-            call(expected_thumb_path, 'wb'),
-            call().__enter__(),
-            call().write(bytes_mock().getvalue()),
-            call().__exit__(None, None, None),
-        ])
         self.assertEqual(result,
                          ('https://site.com/media/user_upload/deadbeef.jpg',
                           'https://site.com/media/user_upload/deadbeeft.jpg'))
+        for name, size in (('deadbeef.jpg', (576, 720)),
+                           ('deadbeeft.jpg', (96, 120))):
+            path = os.path.join(self.media_root, 'user_upload', name)
+            with self.subTest(name=name), open(path, 'rb') as f:
+                self.assertEqual(opened(f.read()).size, size)
+                self.assertEqual(stat.S_IMODE(os.stat(path).st_mode), 0o644)
 
-    @patch('core.images.upload.BytesIO')
+    @override_settings(USER_PHOTOS_LOCAL_UPLOAD=False,
+                       USER_PHOTOS_BUCKET='bucket-name',
+                       USER_PHOTOS_BASE_URL='base-url',
+                       USER_PHOTOS_SECRET_KEY='secret-key',
+                       USER_PHOTOS_ACCESS_KEY='access-key',
+                       USER_PHOTOS_REGION='region-name')
     @patch('core.images.upload.S3Bucket')
     @patch('core.images.upload.timezone')
     @patch('core.images.upload.uuid')
-    @patch('core.images.upload.orient_image')
-    @patch('core.images.upload.Image')
-    @patch('core.images.upload.settings.USER_PHOTOS_LOCAL_UPLOAD', new=False)
-    @patch('core.images.upload.settings.USER_PHOTOS_BUCKET', new='bucket-name')
-    @patch('core.images.upload.settings.USER_PHOTOS_BASE_URL', new='base-url')
-    @patch('core.images.upload.settings.USER_PHOTOS_SECRET_KEY', new='secret-key')
-    @patch('core.images.upload.settings.USER_PHOTOS_ACCESS_KEY', new='access-key')
-    @patch('core.images.upload.settings.USER_PHOTOS_REGION', new='region-name')
-    def test_s3_upload(self, image_mock, orient_mock, uuid_mock, now_mock,
-                       bucket_mock, bytes_mock):
+    def test_s3_upload(self, uuid_mock, now_mock, bucket_mock):
         now_mock.localtime.return_value = datetime.datetime(2025, 4, 20)
         uuid_mock.uuid4().bytes = b'deadbeef'
+        sizes = []
 
-        filename = 'image.jpg'
-        orient_mock.return_value = (True, image_mock.open)
+        def upload_file(key, filename, metadata):
+            with open(filename, 'rb') as f:
+                sizes.append(opened(f.read()).size)
+            return 'image-url'
 
-        image = Mock()
-        image.size = (2000, 2000)
-        image_mock.open.return_value = image
+        def upload_string(key, data, metadata):
+            sizes.append(opened(data).size)
+            return 'thumb-url'
 
-        uuid_mock.uuid4().hex = 'deadbeef'
+        bucket = bucket_mock.return_value
+        bucket.upload_from_filename.side_effect = upload_file
+        bucket.upload_from_string.side_effect = upload_string
 
-        bucket = Mock()
-        bucket_mock.return_value = bucket
-        bucket.upload_from_filename.return_value = 'image-url'
-        bucket.upload_from_string.return_value = 'thumb-url'
+        result = process_upload(Mock(username='pjmoto'), self.filename)
 
-        user = Mock(username='pjmoto')
-        open_mock = mock_open()
-        with patch('builtins.open', open_mock):
-            result = process_upload(user, filename)
-
-
-        self.assertEqual(image_mock.open.mock_calls, [
-            call(filename),
-            call.save(filename),
-            call(filename),
-            call().thumbnail((660, 720), image_mock.Resampling.LANCZOS),
-            call().save(filename),
-            call(filename),
-            call().thumbnail((120, 120), image_mock.Resampling.LANCZOS),
-            call().save(bytes_mock(), format=image.format),
-        ])
-        orient_mock.assert_called_with(image_mock.open())
-
-        expected_metadata = {
-            'user': 'pjmoto',
-            'date': '2025-04-20 00:00:00',
-        }
-
+        self.assertEqual(result, ('image-url', 'thumb-url'))
+        self.assertEqual(sizes, [(576, 720), (96, 120)])
+        metadata = {'user': 'pjmoto', 'date': '2025-04-20 00:00:00'}
+        thumb = bucket.upload_from_string.call_args.args[1]
         self.assertEqual(bucket_mock.mock_calls, [
             call(access_key='access-key',
                  secret_key='secret-key',
                  base_url='base-url',
                  bucket_name='bucket-name',
                  region_name='region-name'),
-            call().upload_from_filename('ZGVhZGJlZWY.jpg', filename,
-                                        expected_metadata),
-            call().upload_from_string('ZGVhZGJlZWYt.jpg',
-                                      bytes_mock().getvalue(),
-                                      expected_metadata),
+            call().upload_from_filename('ZGVhZGJlZWY.jpg', self.filename,
+                                        metadata),
+            call().upload_from_string('ZGVhZGJlZWYt.jpg', thumb, metadata),
         ])
-
-        self.assertEqual(result, ('image-url', 'thumb-url'))
-

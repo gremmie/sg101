@@ -63,6 +63,7 @@ def is_heic(f):
 class UploadImageField(forms.ImageField):
     """An ImageField that names HEIC, the format iPhones take photos in, when
     Pillow cannot read one, rather than calling it not an image."""
+    accepted = 'JPEG, PNG or GIF'
 
     def to_python(self, data):
         try:
@@ -70,8 +71,8 @@ class UploadImageField(forms.ImageField):
         except forms.ValidationError as e:
             if e.code == 'invalid_image' and is_heic(data):
                 raise forms.ValidationError(
-                    "HEIC photos aren't supported. Please choose a JPEG, PNG "
-                    "or GIF.", code='heic') from e
+                    "HEIC photos aren't supported. Please choose a %s." %
+                    self.accepted, code='heic') from e
             raise
 
 

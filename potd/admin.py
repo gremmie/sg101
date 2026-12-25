@@ -1,9 +1,15 @@
 """
 This file contains the admin definitions for the POTD application.
 """
+import os.path
+
 from django.contrib import admin
+from django.contrib import messages
+from django.core.files.base import ContentFile
 from django.utils.html import format_html
 
+from core.images.process import prepare_image
+from potd.forms import JPEG_QUALITY, THUMB_SIZE, PhotoAdminForm
 from potd.models import Photo
 from potd.models import DailyPick
 
@@ -12,6 +18,7 @@ IMG_TAG = '<img src="{}" alt="thumbnail" />'
 
 
 class PhotoAdmin(admin.ModelAdmin):
+    form = PhotoAdminForm
     fields = ['photo', 'caption', 'description', 'rights_confirmed', 'user',
               'potd_count']
     readonly_fields = ['legacy_description']
@@ -42,9 +49,25 @@ class PhotoAdmin(admin.ModelAdmin):
         """
         Regenerates the thumbnail for the selected photos.
         """
+        done = 0
         for photo in qs:
-            photo.generate_thumb()
-            photo.save()
+            # None of the rules for a new photo apply: the old ones include a
+            # GIF, and some that are smaller than we now ask for.
+            try:
+                with photo.photo.open('rb') as fp:
+                    prepared = prepare_image(fp, thumb_size=THUMB_SIZE,
+                                             quality=JPEG_QUALITY)
+            except (OSError, ValueError, SyntaxError) as e:
+                self.message_user(request, "Couldn't read the image of %s: %s" %
+                                  (photo, e), messages.ERROR)
+                continue
+            photo.thumb.delete(save=False)
+            photo.thumb.save(os.path.basename(photo.photo.name),
+                             ContentFile(prepared.thumb), save=False)
+            photo.save(update_fields=['thumb'])
+            done += 1
+        if done:
+            self.message_user(request, 'Thumbnails regenerated: %d.' % done)
 
     regen_thumbnail.short_description = "Regenerate thumbs for selected photos"
 

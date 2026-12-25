@@ -56,6 +56,19 @@ class TodaysPhotoTests(TestCase):
                 self.assertFalse(self.new.can_comment_on())
 
 
+class PhotoLinkTests(TestCase):
+
+    def test_the_photo_links_to_its_full_size_file(self):
+        photo = make_photo(1)
+
+        response = self.client.get(reverse('potd-archive', args=[photo.pk]))
+
+        self.assertContains(
+            response,
+            '<a href="{0}" title="View full size">'
+            '<img src="{0}" alt="photo"></a>'.format(photo.photo.url), html=True)
+
+
 class DescriptionTests(TestCase):
 
     LEGACY = ('<p dir="ltr">Photo by <span class="x">'

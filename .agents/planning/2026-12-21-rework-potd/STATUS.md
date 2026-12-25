@@ -46,8 +46,7 @@ already has one.
 
 ## Step 2: Descriptions, fields and admin cleanup
 
-Branch `potd-markdown`, cut from `main` at `c059bc36`. Not yet deployed; it has
-a migration, so it needs `make prod-deploy`.
+Commit `9e683ab5`, **deployed 2026-12-23**.
 
 **What changed.** `Photo.description` is Markdown and optional. The HTML it held
 is in `legacy_description`. `Photo.description_html` is a property that renders
@@ -75,3 +74,43 @@ dates come back exactly.
 descriptions and 0 of 575 dates differed. After reversing, the data was
 byte-identical to the original. Rendering takes 1.1 ms for 300 characters and
 3.2 ms for 1,100, with no queries. 17 deliberate defects, all caught.
+
+## Step 3: Shared image processing and admin direct add
+
+Not yet deployed. No migration.
+
+**What changed.** `core/images/process.py` has `prepare_image()`, used by
+`core/images/upload.py` for member photos and by `potd/forms.py` for the admin's
+photo form. `Photo.generate_thumb()` is gone. The photo page links the image to
+its full-size file.
+
+**Where it departs from the design:**
+
+- `prepare_image()` takes a `quality`. Given one, it always re-encodes, which
+  removes the metadata (a phone's GPS position included) and keeps the color
+  profile. POTD passes 88. Member photos pass none and behave as before: Pillow's
+  default quality, and **a member photo that already fits keeps its metadata,
+  GPS included**. That is not fixed here.
+- Phones write JPEGs that hold more than one picture, which Pillow calls `MPO`.
+  They are accepted and stored as plain JPEGs.
+- The rights checkbox is required only when an image is uploaded, new or
+  replacement. An old photo can be edited without it.
+- `core/tests/images/test_upload.py` was rewritten, not left unchanged: it
+  asserted the exact Pillow calls that moved. It still pins the S3 arguments,
+  keys, URLs and file permissions, now with real images.
+- No Sass change: Foundation already limits images to the column.
+- The thumbnail is set in `PhotoAdminForm.save()`, not `PhotoAdmin.save_model()`.
+
+**"Regenerate thumbs" applies none of the rules for new photos**, since one of
+the 575 is a GIF. A photo it can't read is reported and skipped.
+
+**Measured, 2026-12-24.** A 12 MP rotated multi-picture JPEG added through the
+admin in a browser took 0.25 s and was stored upright at 1200 x 1600 with a
+120 x 160 thumbnail. No sideways scroll at 320 or 400 px. 37 deliberate defects:
+36 caught, and the survivor (POTD passing no `quality`) is now caught by a test
+added for it.
+
+**Memory, to settle before members can upload (Step 7).** A rotated 50 MP JPEG,
+the largest allowed, took 0.26 s and a process peak of about 400 MB on the Mac,
+because it is turned upright at full size before it is shrunk. Shrinking first
+would let Pillow decode it at a reduced size.

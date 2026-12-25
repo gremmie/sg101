@@ -1,14 +1,19 @@
 """Tests for the photo of the day admin."""
+import re
 import shutil
 import tempfile
+from io import BytesIO
+from unittest import mock
 
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
+from PIL import Image
 
-from core.tests.images.imagemakers import jpeg_bytes
+from core.tests.images.imagemakers import (gif_bytes, jpeg_bytes,
+                                           oriented_jpeg_bytes, png_bytes)
 from potd import rotation
 from potd.models import DailyPick, Photo
 from potd.tests.factories import make_photo
@@ -45,20 +50,6 @@ class PotdAdminTests(TestCase):
         self.delete_selected([self.other])
 
         self.assertEqual(list(Photo.objects.all()), [self.todays])
-
-    def test_a_photo_added_here_joins_the_debut_queue(self):
-        media_root = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, media_root, ignore_errors=True)
-
-        with override_settings(MEDIA_ROOT=media_root):
-            response = self.client.post(reverse('admin:potd_photo_add'), {
-                'photo': SimpleUploadedFile('new.jpg',
-                                            jpeg_bytes(size=(400, 300))),
-                'caption': 'New one', 'description': '',
-                'user': self.admin.pk, 'potd_count': 0})
-
-        self.assertEqual(response.status_code, 302)
-        self.assertEqual([p.caption for p in rotation.queue()], ['New one'])
 
     def test_the_photo_list_and_the_history_render(self):
         for name in ('photo', 'dailypick'):
@@ -126,3 +117,150 @@ class PotdAdminTests(TestCase):
 
         self.assertEqual({p.caption for p in response.context['cl'].result_list},
                          {'A', 'B'})
+
+
+class PotdImageAdminTests(TestCase):
+    """Adding a photo, replacing one's image, and regenerating thumbnails."""
+
+    def setUp(self):
+        self.admin = User.objects.create_superuser('boss', 'b@example.com', 'pw')
+        self.client.force_login(self.admin)
+        media_root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, media_root, ignore_errors=True)
+        self.enterContext(override_settings(MEDIA_ROOT=media_root))
+
+    def post(self, url, data=None, name='IMG 0001.jpg', **fields):
+        args = {'caption': 'New one', 'description': '',
+                'rights_confirmed': 'on', 'user': self.admin.pk,
+                'potd_count': 0, **fields}
+        if data is not None:
+            args['photo'] = SimpleUploadedFile(name, data)
+        return self.client.post(url, args)
+
+    def add(self, data, **fields):
+        return self.post(reverse('admin:potd_photo_add'), data, **fields)
+
+    def change(self, photo, data=None, **fields):
+        return self.post(reverse('admin:potd_photo_change', args=[photo.pk]),
+                         data, **fields)
+
+    def assertRefused(self, response, field, message):
+        self.assertEqual(response.status_code, 200)
+        self.assertIn(message,
+                      str(response.context['adminform'].form.errors[field]))
+
+    def image(self, field):
+        with field.open('rb') as f:
+            image = Image.open(BytesIO(f.read()))
+        image.load()
+        return image
+
+    def test_a_new_photo_is_resized_and_queued(self):
+        response = self.add(jpeg_bytes(size=(2000, 1500)))
+
+        self.assertEqual(response.status_code, 302)
+        photo = Photo.objects.get()
+        self.assertEqual(self.image(photo.photo).size, (1600, 1200))
+        self.assertEqual(self.image(photo.thumb).size, (120, 90))
+        self.assertTrue(photo.rights_confirmed)
+        self.assertEqual(rotation.queue()[0], photo)
+
+    def test_the_thumbnail_of_a_tall_photo_is_as_wide_as_any(self):
+        self.add(jpeg_bytes(size=(300, 900)))
+
+        self.assertEqual(self.image(Photo.objects.get().thumb).size, (120, 360))
+
+    def test_files_get_a_random_name_and_share_it(self):
+        self.add(png_bytes(size=(800, 600)), name='My photo.PNG')
+
+        photo = Photo.objects.get()
+        found = re.fullmatch(r'potd/(\d{4}/\d\d/\d\d)/([\w-]{22}\.png)',
+                             photo.photo.name)
+        self.assertTrue(found, photo.photo.name)
+        self.assertEqual(photo.thumb.name,
+                         'potd/%s/thumbs/%s' % found.groups())
+
+    def test_a_photo_that_needs_no_resizing_still_loses_its_metadata(self):
+        self.add(oriented_jpeg_bytes(orientation=1, size=(800, 600)))
+
+        image = self.image(Photo.objects.get().photo)
+        self.assertEqual(image.size, (800, 600))
+        self.assertFalse(image.getexif())
+
+    def test_images_that_break_a_rule_are_refused(self):
+        heic = b'\x00\x00\x00\x18ftypheic' + bytes(40)
+        whole = jpeg_bytes(size=(800, 600))
+        for name, data, message in (
+                ('a.jpg', jpeg_bytes(size=(639, 400)), 'at least 640'),
+                ('a.gif', gif_bytes(size=(800, 600)), "GIF images aren&#x27;t"),
+                ('a.heic', heic, 'JPEG, PNG or WebP'),
+                ('a.jpg', whole[:len(whole) // 2], 'may be damaged'),
+                ('a.jpg', b'hello', 'not an image')):
+            with self.subTest(message=message):
+                self.assertRefused(self.add(data, name=name), 'photo', message)
+        self.assertFalse(Photo.objects.exists())
+
+    def test_the_limits_on_file_size_and_pixels(self):
+        data = jpeg_bytes(size=(800, 600))
+        for limit, value, message in (
+                ('MAX_BYTES', len(data) - 1, 'larger than 20 MB'),
+                ('MAX_PIXELS', 800 * 600 - 1, '800 x 600 pixels')):
+            with self.subTest(limit=limit):
+                with mock.patch('potd.forms.' + limit, value):
+                    self.assertRefused(self.add(data), 'photo', message)
+                with mock.patch('potd.forms.' + limit, value + 1):
+                    self.assertEqual(self.add(data).status_code, 302)
+
+    def test_a_new_photo_needs_the_rights_confirmed(self):
+        response = self.add(jpeg_bytes(size=(800, 600)), rights_confirmed='')
+
+        self.assertRefused(response, 'rights_confirmed', 'Please confirm')
+        self.assertFalse(Photo.objects.exists())
+
+    def test_an_old_photo_can_be_edited_without_confirming_its_rights(self):
+        old = make_photo(1)
+
+        response = self.change(old, caption='Fixed', rights_confirmed='')
+
+        self.assertEqual(response.status_code, 302)
+        old.refresh_from_db()
+        self.assertEqual((old.caption, old.rights_confirmed, old.photo.name,
+                          old.thumb.name),
+                         ('Fixed', False, 'potd/x.jpg', 'potd/thumbs/x.jpg'))
+
+    def test_replacing_the_image_replaces_its_thumbnail(self):
+        old = make_photo(1)
+        new = jpeg_bytes(size=(1000, 500))
+
+        self.assertRefused(self.change(old, new, rights_confirmed=''),
+                           'rights_confirmed', 'Please confirm')
+        self.change(old, new)
+
+        old.refresh_from_db()
+        self.assertEqual(self.image(old.photo).size, (1000, 500))
+        self.assertEqual(self.image(old.thumb).size, (120, 60))
+
+    def regenerate(self, *photos):
+        return self.client.post(reverse('admin:potd_photo_changelist'), {
+            'action': 'regen_thumbnail',
+            '_selected_action': [p.pk for p in photos]}, follow=True)
+
+    def test_regenerating_thumbnails(self):
+        # Smaller than a new photo may be, and a GIF: some old ones are.
+        photo = make_photo(1)
+        photo.photo.save('old.gif', BytesIO(gif_bytes(size=(400, 300))))
+        photo.thumb.save('stale.gif', BytesIO(gif_bytes(size=(10, 10))))
+        stale = photo.thumb.name
+        missing = make_photo(2, caption='Lost')
+
+        response = self.regenerate(missing, photo)
+
+        photo.refresh_from_db()
+        thumb = self.image(photo.thumb)
+        self.assertEqual((thumb.size, thumb.format), ((120, 90), 'GIF'))
+        self.assertTrue(photo.thumb.name.endswith('/thumbs/old.gif'))
+        self.assertFalse(photo.thumb.storage.exists(stale))
+        self.assertContains(response, 'read the image of Lost')
+        self.assertContains(response, 'Thumbnails regenerated: 1.')
+        missing.refresh_from_db()
+        self.assertEqual(missing.thumb.name, 'potd/thumbs/x.jpg')

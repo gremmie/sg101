@@ -2,29 +2,13 @@
 Models for the Photo Of The Day (POTD) application.
 
 """
-import os
-from PIL import ImageFile
-from PIL import Image
-from io import BytesIO
-
 from django.db import models
 from django.contrib.auth.models import User
-from django.core.files.base import ContentFile
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.safestring import mark_safe
 
 from core.markup import site_markup
-
-POTD_THUMB_WIDTH = 120
-
-def scale_image(image):
-    (w, h) = image.size
-    if w <= POTD_THUMB_WIDTH:
-        return image
-    scale_factor = float(POTD_THUMB_WIDTH) / w
-    new_height = int(scale_factor * h)
-    return image.resize((POTD_THUMB_WIDTH, new_height), Image.Resampling.LANCZOS)
 
 
 class Photo(models.Model):
@@ -62,7 +46,6 @@ class Photo(models.Model):
 
     def save(self, *args, **kwargs):
         if not self.pk:
-            self.generate_thumb()
             self.date_added = timezone.now()
 
         super(Photo, self).save(*args, **kwargs)
@@ -81,25 +64,6 @@ class Photo(models.Model):
     def can_comment_on(self):
         current = DailyPick.objects.current_photo()
         return current is not None and current.pk == self.pk
-
-    def generate_thumb(self):
-        if self.thumb:
-            self.thumb.delete(save=False)
-
-        parser = ImageFile.Parser()
-        for chunk in self.photo.chunks():
-            parser.feed(chunk)
-        image = parser.close()
-        # Capture the format BEFORE scaling and keep it for the save below.
-        # scale_image() calls resize(), which returns a new image whose .format
-        # is None -- only in-place helpers like thumbnail() carry it over. Move
-        # this line after the scale and every thumbnail save loses its format.
-        format = image.format
-        image = scale_image(image)
-        s = BytesIO()
-        image.save(s, format)
-        thumb_name = os.path.basename(self.photo.path)
-        self.thumb.save(thumb_name, ContentFile(s.getvalue()), save=False)
 
     def ogp_tags(self):
         """
