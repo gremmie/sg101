@@ -77,7 +77,7 @@ byte-identical to the original. Rendering takes 1.1 ms for 300 characters and
 
 ## Step 3: Shared image processing and admin direct add
 
-Not yet deployed. No migration.
+Commit `c726aaa9`, **deployed 2026-12-24**. No migration.
 
 **What changed.** `core/images/process.py` has `prepare_image()`, used by
 `core/images/upload.py` for member photos and by `potd/forms.py` for the admin's

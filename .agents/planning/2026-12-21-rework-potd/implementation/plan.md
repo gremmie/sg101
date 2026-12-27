@@ -8,7 +8,7 @@ there.
 - [x] Step 1: Rotation rework
 - [x] Step 2: Descriptions, fields and admin cleanup
 - [x] Step 3: Shared image processing and admin direct add
-- [ ] Prerequisite for Step 4: Brian creates the POTD bucket (design §8)
+- [x] Prerequisite for Step 4: Brian creates the POTD bucket (design §8)
 - [ ] Step 4: Our own S3 storage class
 - [ ] Step 5: S3 cutover
 - [ ] Step 6: Pending photos with approve and reject
@@ -170,7 +170,9 @@ Design §8:
 3. Enable versioning, with a lifecycle rule expiring noncurrent versions
    after 90 days (and expired delete markers).
 4. IAM: `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject` on `<bucket>/*` for
-   the site's key (a new key, or the existing one's policy extended).
+   the site's key (a new key, or the existing one's policy extended), plus
+   `s3:ListBucket` on `<bucket>` itself. Without it S3 answers a `HEAD` on a
+   missing key with 403, not 404, and `exists()` raises on every save.
 5. Put the `POTD_*` values in the Mac's `.env` for the smoke test. **Not yet in
    leopard's**; that's Step 5.
 

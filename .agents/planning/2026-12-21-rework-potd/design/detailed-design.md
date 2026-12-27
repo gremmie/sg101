@@ -708,7 +708,9 @@ erDiagram
 2. Enable **versioning**, and a lifecycle rule **expiring noncurrent versions
    after 90 days** (plus expired delete markers).
 3. IAM: grant the site's key `s3:PutObject`, `s3:GetObject`, `s3:DeleteObject`
-   on `<bucket>/*` (`HeadObject` is covered by `GetObject`). Either a new key
+   on `<bucket>/*` (`HeadObject` is covered by `GetObject`), and
+   `s3:ListBucket` on `<bucket>` itself: without it S3 answers a `HEAD` on a
+   missing key with 403, not 404, and `exists()` raises. Either a new key
    (`POTD_ACCESS_KEY`/`POTD_SECRET_KEY`) or the existing one's policy extended.
 4. Set the `POTD_*` env vars in leopard's `.env`; deploy with `make
    prod-deploy` (migrations).
