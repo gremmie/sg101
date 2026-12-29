@@ -9,7 +9,7 @@ there.
 - [x] Step 2: Descriptions, fields and admin cleanup
 - [x] Step 3: Shared image processing and admin direct add
 - [x] Prerequisite for Step 4: Brian creates the POTD bucket (design §8)
-- [ ] Step 4: Our own S3 storage class
+- [x] Step 4: Our own S3 storage class
 - [ ] Step 5: S3 cutover
 - [ ] Step 6: Pending photos with approve and reject
 - [ ] Step 7: Member submissions
@@ -228,7 +228,7 @@ existing keys (§5.4, §8, R1.4, R1.5).
   exactly its key (via `S3Bucket`, bypassing `get_available_name`), skip
   objects already present at the same size; `--verify` HEADs every key,
   compares sizes and exits non-zero on any miss.
-- `production.py` switches `STORAGES["potd"]` to `S3Storage` when `POTD_BUCKET`
+- `production.py` switches `STORAGES["potd"]` to `POTD_S3_STORAGE` when `POTD_BUCKET`
   is set. The bucket already exists (Step 4's prerequisite). Brian's runbook,
   done in this order:
   1. Deploy this step with leopard's `.env` not yet set.

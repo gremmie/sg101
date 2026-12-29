@@ -25,6 +25,12 @@ CELERY_TASK_ALWAYS_EAGER = True
 # docker_test, which is the only way the suite runs.
 REDIS_DB = 14
 
+# Tests that store a photo of the day leave nothing behind on disk.
+STORAGES = {
+    **STORAGES,
+    'potd': {'BACKEND': 'django.core.files.storage.InMemoryStorage'},
+}
+
 # Nothing in the suite collects static, but the staticfiles app is installed and
 # a destination keeps it from being the one setting the module leaves undefined.
 # The name says what it is; it moved here from base.py, where a value meant for

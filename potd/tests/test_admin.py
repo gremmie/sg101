@@ -1,13 +1,11 @@
 """Tests for the photo of the day admin."""
 import re
-import shutil
-import tempfile
 from io import BytesIO
 from unittest import mock
 
 from django.contrib.auth.models import User
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import TestCase, override_settings
+from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 from PIL import Image
@@ -125,9 +123,6 @@ class PotdImageAdminTests(TestCase):
     def setUp(self):
         self.admin = User.objects.create_superuser('boss', 'b@example.com', 'pw')
         self.client.force_login(self.admin)
-        media_root = tempfile.mkdtemp()
-        self.addCleanup(shutil.rmtree, media_root, ignore_errors=True)
-        self.enterContext(override_settings(MEDIA_ROOT=media_root))
 
     def post(self, url, data=None, name='IMG 0001.jpg', **fields):
         args = {'caption': 'New one', 'description': '',
@@ -258,9 +253,113 @@ class PotdImageAdminTests(TestCase):
         photo.refresh_from_db()
         thumb = self.image(photo.thumb)
         self.assertEqual((thumb.size, thumb.format), ((120, 90), 'GIF'))
-        self.assertTrue(photo.thumb.name.endswith('/thumbs/old.gif'))
+        # A new name each time, because browsers keep the old file for a year.
+        self.assertRegex(photo.thumb.name, r'/thumbs/[\w-]{22}\.gif$')
         self.assertFalse(photo.thumb.storage.exists(stale))
         self.assertContains(response, 'read the image of Lost')
         self.assertContains(response, 'Thumbnails regenerated: 1.')
         missing.refresh_from_db()
         self.assertEqual(missing.thumb.name, 'potd/thumbs/x.jpg')
+
+    def stored_photo(self, position, **fields):
+        photo = make_photo(position, **fields)
+        photo.photo.save('a.gif', BytesIO(gif_bytes(size=(40, 30))))
+        photo.thumb.save('a.gif', BytesIO(gif_bytes(size=(10, 10))))
+        return photo
+
+    def files(self, *photos):
+        """Which of the photos' images are still stored, in order."""
+        return [field.storage.exists(field.name)
+                for p in photos for field in (p.photo, p.thumb)]
+
+    def delete(self, photo):
+        return self.client.post(
+            reverse('admin:potd_photo_delete', args=[photo.pk]), {'post': 'yes'})
+
+    def delete_selected(self, *photos):
+        return self.client.post(reverse('admin:potd_photo_changelist'), {
+            'action': 'delete_selected', 'post': 'yes',
+            '_selected_action': [p.pk for p in photos]})
+
+    def test_deleting_a_photo_deletes_its_files(self):
+        photo, kept = self.stored_photo(1), self.stored_photo(2)
+
+        with self.captureOnCommitCallbacks() as callbacks:
+            self.delete(photo)
+        # Not until the row is certainly gone.
+        self.assertEqual(self.files(photo), [True, True])
+        for callback in callbacks:
+            callback()
+
+        self.assertEqual(Photo.objects.get(), kept)
+        self.assertEqual(self.files(photo, kept), [False, False, True, True])
+
+    def test_deleting_photos_in_bulk_deletes_their_files(self):
+        a, b, kept = [self.stored_photo(n) for n in (1, 2, 3)]
+
+        with self.captureOnCommitCallbacks(execute=True):
+            self.delete_selected(a, b)
+
+        self.assertEqual(Photo.objects.get(), kept)
+        self.assertEqual(self.files(a, b, kept), [False] * 4 + [True] * 2)
+
+    def test_deleting_a_photo_without_a_thumbnail(self):
+        photo = self.stored_photo(1)
+        Photo.objects.filter(pk=photo.pk).update(thumb=None)
+
+        with mock.patch('potd.admin.logger') as logger:
+            with self.captureOnCommitCallbacks(execute=True):
+                self.delete(photo)
+
+        logger.exception.assert_not_called()
+        self.assertFalse(Photo.objects.exists())
+        self.assertEqual(self.files(photo), [False, True])
+
+    def test_one_file_that_cannot_be_deleted_does_not_stop_the_rest(self):
+        photo = self.stored_photo(1)
+        storage = photo.photo.storage
+        real_delete = storage.delete
+
+        def delete(name):
+            if name == photo.photo.name:
+                raise RuntimeError('storage is down')
+            real_delete(name)
+
+        with (mock.patch.object(storage, 'delete', delete),
+              mock.patch('potd.admin.logger') as logger):
+            with self.captureOnCommitCallbacks(execute=True):
+                response = self.delete(photo)
+
+        logger.exception.assert_called_once()
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(self.files(photo), [True, False])
+
+    def test_a_file_that_another_photo_uses_is_kept(self):
+        photo = self.stored_photo(1)
+        twin = make_photo(2, photo=photo.photo.name, thumb=photo.thumb.name)
+
+        self.regenerate(photo)
+        self.assertEqual(self.files(twin), [True, True])
+
+        with self.captureOnCommitCallbacks(execute=True):
+            self.delete(photo)
+        self.assertEqual(self.files(twin), [True, True])
+
+        with self.captureOnCommitCallbacks(execute=True):
+            self.delete(twin)
+        self.assertEqual(self.files(twin), [False, False])
+
+    def test_a_thumbnail_that_cannot_be_stored_leaves_the_old_one(self):
+        photo = make_photo(1)
+        photo.photo.save('old.gif', BytesIO(gif_bytes(size=(400, 300))))
+        photo.thumb.save('stale.gif', BytesIO(gif_bytes(size=(10, 10))))
+        stale = photo.thumb.name
+
+        with mock.patch.object(type(photo.thumb.storage), '_save',
+                               side_effect=RuntimeError('storage is down')):
+            with self.assertRaisesMessage(RuntimeError, 'storage is down'):
+                self.regenerate(photo)
+
+        photo.refresh_from_db()
+        self.assertEqual(photo.thumb.name, stale)
+        self.assertTrue(photo.thumb.storage.exists(stale))

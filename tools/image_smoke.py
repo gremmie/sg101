@@ -47,6 +47,21 @@ path. To sweep leftovers by hand after a crash:
     aws s3 ls s3://sg101.user.photos/ | grep _image_smoke_
     aws s3 rm s3://sg101.user.photos/<key>
 
+--potd-s3 CHECKS THE PHOTO OF THE DAY'S BUCKET, AND NOTHING ELSE
+----------------------------------------------------------------
+    docker compose run --rm web python /app/tools/image_smoke.py --potd-s3
+
+It needs the POTD_* variables, whether or not the site is using that bucket yet,
+and `run` because a running container has the .env it started with. It doesn't
+touch the database. It saves one small image through core.storage.S3Storage,
+reads it back both ways, and deletes it. That proves what the suite can't: that
+the bucket takes an upload with no ACL, that its policy makes the object public,
+and that the key may list the bucket, without which a missing file looks like an
+error. The bucket is versioned, so the deleted image stays as an old version
+until the bucket's lifecycle rule removes it. To sweep up after a crash:
+
+    aws s3 ls s3://$POTD_BUCKET/potd/_image_smoke_
+
 """
 import argparse
 import os
@@ -66,6 +81,8 @@ django.setup()
 
 from django.conf import settings  # noqa: E402
 from django.contrib.auth.models import User  # noqa: E402
+from django.core.files.base import ContentFile  # noqa: E402
+from django.core.files.storage import storages  # noqa: E402
 from django.core.files.uploadedfile import SimpleUploadedFile  # noqa: E402
 from django.test import Client, override_settings  # noqa: E402
 from PIL import Image  # noqa: E402
@@ -388,6 +405,59 @@ def s3_main(client):
     check('delete_photos removes it again', delete_and_confirm)
 
 
+def potd_s3_main():
+    """Save an image in the photo of the day's bucket, read it, delete it."""
+    storage = storages.create_storage(settings.POTD_S3_STORAGE)
+    name = 'potd/%s.jpg' % smoke_key()
+    data = jpeg_bytes(size=(320, 240))
+    print('\n== photo of the day storage -- REAL BUCKET %s' %
+          settings.POTD_S3_STORAGE['OPTIONS']['bucket_name'])
+
+    def missing():
+        assert not storage.exists(name)
+        return 'exists() is False, not an error'
+
+    def save():
+        saved = storage.save(name, ContentFile(data))
+        assert saved == name, saved
+        assert storage.exists(name)
+        assert storage.size(name) == len(data), storage.size(name)
+        return '%s, %d bytes' % (name, len(data))
+
+    def read():
+        f = storage.open(name)
+        for _ in range(2):
+            with f.open('rb'):
+                assert f.read() == data, 'the bytes differ'
+        return 'same bytes, twice'
+
+    def public_read():
+        """With no credentials, as a browser does."""
+        r = requests.get(storage.url(name), timeout=30)
+        assert r.status_code == 200, 'HTTP %d fetching %s' % (
+            r.status_code, storage.url(name))
+        assert r.content == data, 'the bytes differ'
+        headers = r.headers['Content-Type'], r.headers['Cache-Control']
+        assert headers == ('image/jpeg', 'max-age=31536000, immutable'), headers
+        return 'HTTP 200, %s, %s' % headers
+
+    def delete():
+        storage.delete(name)
+        assert not storage.exists(name)
+        r = requests.get(storage.url(name), timeout=30)
+        assert r.status_code in (403, 404), 'HTTP %d' % r.status_code
+        storage.delete(name)    # a missing file is not an error
+        return 'gone; refetch HTTP %d' % r.status_code
+
+    check('a missing file is only missing', missing)
+    try:
+        check('an image is stored', save)
+        check('it reads back, and reopens', read)
+        check('it is publicly readable', public_read)
+    finally:
+        check('it is deleted', delete)
+
+
 def _delete_potd(photo):
     for field in (photo.thumb, photo.photo):
         if field.name:
@@ -450,12 +520,19 @@ if __name__ == '__main__':
         '--s3', action='store_true',
         help='also round-trip a photo through the REAL S3 bucket; needs live '
              'credentials and writes real objects (see the module docstring)')
+    parser.add_argument(
+        '--potd-s3', action='store_true',
+        help="only round-trip an image through the photo of the day's REAL "
+             'bucket; needs the POTD_* variables')
     args = parser.parse_args()
 
-    try:
-        main(with_s3=args.s3)
-    finally:
-        cleanup()
+    if args.potd_s3:
+        potd_s3_main()
+    else:
+        try:
+            main(with_s3=args.s3)
+        finally:
+            cleanup()
     failed = [r for r in results if not r[0]]
     print('\n%d/%d checks passed' % (len(results) - len(failed), len(results)))
     sys.exit(1 if failed else 0)

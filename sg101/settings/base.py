@@ -400,6 +400,32 @@ USER_PHOTOS_MAX_SIZE = (660, 720)
 USER_PHOTOS_THUMB_SIZE = (120, 120)
 USER_PHOTOS_RATE_LIMIT = (50, 86400)   # number / seconds
 
+# The photo of the day's images. POTD_S3_STORAGE describes their bucket, for a
+# deployment to use as STORAGES['potd']; by default they are on local disk.
+# POTD_BASE_URL is everything before the key in an object's URL. The bucket has
+# a key of its own, because the user photos' key can't reach it.
+POTD_S3_STORAGE = {
+    'BACKEND': 'core.storage.S3Storage',
+    'OPTIONS': {
+        'bucket_name': env('POTD_BUCKET', default=''),
+        'base_url': env('POTD_BASE_URL', default=''),
+        'region_name': env('POTD_REGION', default='us-west-1'),
+        'access_key': env('POTD_ACCESS_KEY', default=''),
+        'secret_key': env('POTD_SECRET_KEY', default=''),
+    },
+}
+STORAGES = {
+    'default': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+    'staticfiles': {
+        'BACKEND': 'django.contrib.staticfiles.storage.StaticFilesStorage',
+    },
+    'potd': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
+}
+
 # Hosts that user-authored content may reference in <img> tags. core.html's
 # image_check() enforces this when the content is submitted -- forum posts,
 # comments, private messages, profiles, news, downloads, calendar events -- and

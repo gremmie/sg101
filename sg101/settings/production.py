@@ -74,6 +74,9 @@ STORAGES = {
     'staticfiles': {
         'BACKEND': 'core.storage.ManifestStaticFilesStorage',
     },
+    'potd': {
+        'BACKEND': 'django.core.files.storage.FileSystemStorage',
+    },
 }
 
 # No template-loader block here on purpose. This used to drop APP_DIRS and name

@@ -89,6 +89,11 @@ DEBUG_TOOLBAR_CONFIG = {
 # needs media/user_photos/ to exist.
 USER_PHOTOS_LOCAL_UPLOAD = env.bool('USER_PHOTOS_LOCAL_UPLOAD', default=False)
 
+# The photo of the day's images stay on local disk, which is base's STORAGES,
+# even when .env names their bucket. This database can be a copy of
+# production's, with the same keys, so regenerating a thumbnail here would
+# delete the one production is using.
+
 # Logging: shared configuration, with this deployment's differences applied.
 LOGGING = logging_config.for_target('dev',
                                     log_dir=os.path.join(PROJECT_PATH, 'logs'))

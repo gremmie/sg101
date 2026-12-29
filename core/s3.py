@@ -2,10 +2,11 @@
 
 This module provides Amazon S3 convenience wrappers, built on boto3.
 
-Two callers: core/images/upload.py stores member photos, and
-user_photos/storage.py deletes them. S3Bucket exists so neither has to know
-boto3's argument shapes, and so the URL format written into user_photos.Photo
-rows is produced in one place.
+Three callers: core/images/upload.py stores member photos,
+user_photos/storage.py deletes them, and core/storage.py's S3Storage is a Django
+storage backend. S3Bucket exists so none has to know boto3's argument shapes,
+and so the URL format written into user_photos.Photo rows is produced in one
+place.
 
 boto3's *client* is used rather than its resource layer. The batch delete below
 is a client-shaped call whichever layer wraps it, and the client's flat keyword
@@ -17,6 +18,7 @@ harder to read a wrong argument out of.
 import mimetypes
 
 import boto3
+from botocore.exceptions import ClientError
 
 # The S3 DeleteObjects API accepts at most 1000 keys per request. boto (v2)
 # chunked internally; boto3's delete_objects does not, and raises instead. This
@@ -49,13 +51,24 @@ def bucket_url_prefix(base_url, bucket_name):
     return '{}{}/'.format(base_url, bucket_name)
 
 
+def _is_missing(error):
+    """Whether a botocore ClientError says that the object isn't there."""
+    return error.response['ResponseMetadata'].get('HTTPStatusCode') == 404
+
+
 class S3Bucket(object):
     """This class abstracts an Amazon S3 bucket.
 
+    use_acl is False for a bucket whose policy makes its objects public. Such a
+    bucket has ACLs turned off, and rejects an upload that carries one.
+    cache_control, if given, is the Cache-Control header of every upload.
+
     """
     def __init__(self, access_key, secret_key, base_url, bucket_name,
-                 region_name='us-west-1'):
+                 region_name='us-west-1', use_acl=True, cache_control=None):
         self.region_name = region_name
+        self.use_acl = use_acl
+        self.cache_control = cache_control
         self.client = self._get_client(access_key, secret_key)
         self.base_url = base_url
         if not base_url.endswith('/'):
@@ -110,6 +123,37 @@ class S3Bucket(object):
         self._put(key_name, content, metadata, public)
         return self._url(key_name)
 
+    def get(self, key_name):
+        """Returns the object's contents as a binary stream. Raises
+        FileNotFoundError if there is no such key.
+
+        """
+        try:
+            return self.client.get_object(Bucket=self.name, Key=key_name)['Body']
+        except ClientError as e:
+            if _is_missing(e):
+                raise FileNotFoundError(key_name) from e
+            raise
+
+    def head(self, key_name):
+        """Returns boto3's description of the object, a dict, or None if there
+        is no such key.
+
+        S3 only says that a key is missing to a credential that may list the
+        bucket. It tells any other one 403, which is raised.
+
+        """
+        try:
+            return self.client.head_object(Bucket=self.name, Key=key_name)
+        except ClientError as e:
+            if _is_missing(e):
+                return None
+            raise
+
+    def delete_key(self, key_name):
+        """Deletes one key. S3 doesn't mind if there is no such key."""
+        self.client.delete_object(Bucket=self.name, Key=key_name)
+
     def delete_keys(self, key_urls):
         """Deletes a set of keys, specified as a list of URLs. The URLs could
         have been returned by one or more of the upload_* methods.
@@ -160,7 +204,10 @@ class S3Bucket(object):
             # and rejects anything else; boto (v2) coerced them itself.
             kwargs['Metadata'] = {k: str(v) for k, v in metadata.items()}
 
-        if public:
+        if self.cache_control:
+            kwargs['CacheControl'] = self.cache_control
+
+        if public and self.use_acl:
             # Objects already in this bucket are public-read and the site serves
             # them as plain URLs, so new ones have to match. A bucket carrying
             # Block Public Access, or object ownership set to bucket-owner

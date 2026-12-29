@@ -233,11 +233,10 @@ Migrations record the callable, not the backend.
 Settings (`base.py`, via `django-environ`; added to `.env.example`):
 
 ```python
-POTD_BUCKET = env('POTD_BUCKET', default='')
-POTD_BASE_URL = env('POTD_BASE_URL', default='')
-POTD_REGION = env('POTD_REGION', default='us-west-1')
-POTD_ACCESS_KEY = env('POTD_ACCESS_KEY', default=USER_PHOTOS_ACCESS_KEY)
-POTD_SECRET_KEY = env('POTD_SECRET_KEY', default=USER_PHOTOS_SECRET_KEY)
+POTD_S3_STORAGE = {          # the bucket, for a deployment to use as STORAGES['potd']
+    'BACKEND': 'core.storage.S3Storage',
+    'OPTIONS': {...},        # from POTD_BUCKET, POTD_BASE_URL, POTD_REGION,
+}                            # POTD_ACCESS_KEY, POTD_SECRET_KEY
 STORAGES = {
     'default': {...},            # unchanged
     'staticfiles': {...},        # unchanged
@@ -245,11 +244,13 @@ STORAGES = {
 }
 ```
 
-- `production.py` sets `STORAGES['potd']` to `core.storage.S3Storage` with the
-  `POTD_*` options, and refuses to boot if `POTD_BUCKET` or `POTD_BASE_URL` is
-  empty.
-- `dev.py` uses S3 only when `.env` sets `POTD_BUCKET`; otherwise it uses
-  `FileSystemStorage` under `MEDIA_ROOT`.
+- `production.py` sets `STORAGES['potd']` to `POTD_S3_STORAGE`. `S3Storage`
+  itself refuses an empty option, and the models build it as they load, so a
+  half-configured site doesn't start. The key doesn't fall back to the user
+  photos' one, which can't reach this bucket.
+- **`dev.py` always uses `FileSystemStorage`**, even with `POTD_BUCKET` in
+  `.env`: dev's database is a copy of production's with the same keys, so
+  regenerating a thumbnail would delete the one production is using.
 - `test.py` / `docker_test.py` use `django.core.files.storage.InMemoryStorage`.
 
 ### 4.2 `core.images.process`

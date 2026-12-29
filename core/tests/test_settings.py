@@ -1008,3 +1008,70 @@ class ProductionStaticAndSecurityTests(SimpleTestCase):
         self.assertEqual(
             self.production_settings()['staticfiles_backend'],
             'core.storage.ManifestStaticFilesStorage')
+
+
+POTD_STORAGE_SNIPPET = (
+    "import json\n"
+    "import sys\n"
+    "from django.conf import settings\n"
+    "sys.stdout.write(json.dumps([settings.STORAGES['potd'],\n"
+    "                             settings.POTD_S3_STORAGE]))\n"
+)
+
+# What a deployment that has moved to the bucket does as it starts.
+POTD_ON_S3_SNIPPET = (
+    "import django\n"
+    "from django.conf import settings\n"
+    "settings.STORAGES = {**settings.STORAGES,\n"
+    "                     'potd': settings.POTD_S3_STORAGE}\n"
+    "django.setup()\n"
+)
+
+
+class PotdStorageSettingsTests(SimpleTestCase):
+    """Where the photo of the day's images are kept."""
+    ENV = {
+        'SECRET_KEY': 'x',
+        'POTD_BUCKET': 'a-bucket',
+        'POTD_BASE_URL': 'https://a-bucket.example.com/',
+        'POTD_REGION': 'eu-west-9',
+        'POTD_ACCESS_KEY': 'potd-access',
+        'POTD_SECRET_KEY': 'potd-secret',
+    }
+
+    def test_the_deployments_use_local_disk_and_know_the_bucket(self):
+        """Development especially: its database can be a copy of production's,
+        with the same keys, so a bucket in .env must not be written to."""
+        for module in DEPLOYMENT_SETTINGS:
+            with self.subTest(module=module):
+                code, out, err = _run(
+                    {**self.ENV, 'DJANGO_SETTINGS_MODULE': module},
+                    snippet=POTD_STORAGE_SNIPPET)
+                self.assertEqual(code, 0, msg=err)
+                current, s3 = json.loads(out)
+                self.assertEqual(current, {
+                    'BACKEND': 'django.core.files.storage.FileSystemStorage'})
+                self.assertEqual(s3, {
+                    'BACKEND': 'core.storage.S3Storage',
+                    'OPTIONS': {
+                        'bucket_name': 'a-bucket',
+                        'base_url': 'https://a-bucket.example.com/',
+                        'region_name': 'eu-west-9',
+                        'access_key': 'potd-access',
+                        'secret_key': 'potd-secret',
+                    }})
+
+    def test_the_site_will_not_start_on_a_half_configured_bucket(self):
+        code, _, err = _run(self.ENV, snippet=POTD_ON_S3_SNIPPET)
+        self.assertEqual(code, 0, msg=err)
+
+        # The user photos' key is no stand-in: it can't reach this bucket.
+        for name, option in (('POTD_BUCKET', 'bucket_name'),
+                             ('POTD_BASE_URL', 'base_url'),
+                             ('POTD_ACCESS_KEY', 'access_key')):
+            with self.subTest(name=name):
+                code, _, err = _run({**self.ENV, 'AWS_ACCESS_KEY': 'other',
+                                     name: None}, snippet=POTD_ON_S3_SNIPPET)
+                self.assertNotEqual(code, 0)
+                self.assertIn('ImproperlyConfigured', err)
+                self.assertIn(option, err)

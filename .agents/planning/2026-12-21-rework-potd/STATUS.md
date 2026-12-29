@@ -114,3 +114,43 @@ added for it.
 the largest allowed, took 0.26 s and a process peak of about 400 MB on the Mac,
 because it is turned upright at full size before it is shrunk. Shrinking first
 would let Pillow decode it at a reduced size.
+
+## Step 4: Our own S3 storage class
+
+Not yet deployed. Migration `0006_photo_storage` runs no SQL.
+
+**What changed.** `core.storage.S3Storage`, over new `S3Bucket` calls (`get`,
+`head`, `delete_key`, no ACL, `Cache-Control`). The POTD image fields take
+`STORAGES['potd']`: local disk in dev and production, memory in the suite.
+`POTD_S3_STORAGE` in `base.py` describes the bucket; nothing uses it yet but
+`tools/image_smoke.py --potd-s3`, which touches no database.
+
+**Where it departs from the design** (Brian agreed, 2026-12-29):
+
+- **Dev never uses the bucket**, whatever `.env` says. Its database has
+  production's keys, so regenerating a thumbnail would delete production's.
+- "Regenerate thumbs" gives the thumbnail a new random name, and stores it
+  before deleting the old one. Files are cached for a year as `immutable`, so
+  one replaced under its old name would go on showing.
+- No fallback to the user photos' key: the bucket has its own.
+- The check for missing settings is in `S3Storage`, not `production.py`.
+- **Deleting a photo in the admin now deletes its two files**, after the
+  commit. The design asked for it (§4.5) but no step had it. A file that another
+  row uses is kept: two of the 576 rows share `potd/1.0/hearteaters.jpg` and its
+  thumbnail, which "Regenerate thumbs" respects too. A file that can't be
+  deleted is logged and left. Deleting a *user* still leaves the files of their
+  photos, because that cascade doesn't pass through the photo admin.
+
+**Two traps, both tested.** `put_object` uploads from the file's current
+position, so a file already read to its end would be stored empty; `_save()`
+rewinds. Django can't reopen a closed file that isn't on disk, so `S3File`
+fetches it again.
+
+**The client is built on first use**: it took 13 MB, and a process that only
+links to images doesn't need one.
+
+**Measured against the real bucket, 2026-12-29:** 5 of 5. A missing key is a
+404, so the `s3:ListBucket` grant works; an upload with no ACL is publicly
+readable, with the right type and `Cache-Control`; it reads back twice; once
+deleted, the public URL answers 403. 29 deliberate defects, all caught, one only
+after its test was tightened.

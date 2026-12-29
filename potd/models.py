@@ -4,6 +4,7 @@ Models for the Photo Of The Day (POTD) application.
 """
 from django.db import models
 from django.contrib.auth.models import User
+from django.core.files.storage import storages
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.safestring import mark_safe
@@ -11,10 +12,18 @@ from django.utils.safestring import mark_safe
 from core.markup import site_markup
 
 
+def potd_storage():
+    """Where the images are kept. Migrations record this function, so they don't
+    depend on which storage a deployment uses."""
+    return storages['potd']
+
+
 class Photo(models.Model):
     """Model to represent a POTD"""
-    photo = models.ImageField(upload_to='potd/%Y/%m/%d')
-    thumb = models.ImageField(upload_to='potd/%Y/%m/%d/thumbs', blank=True, null=True)
+    photo = models.ImageField(storage=potd_storage, upload_to='potd/%Y/%m/%d')
+    thumb = models.ImageField(storage=potd_storage,
+                              upload_to='potd/%Y/%m/%d/thumbs',
+                              blank=True, null=True)
     caption = models.CharField('title', max_length=128)
     description = models.TextField(blank=True,
             help_text='Optional. Markdown, as in a forum post.')

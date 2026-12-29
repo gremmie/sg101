@@ -6,10 +6,13 @@ Nothing here can catch a wrong argument name that boto3 would reject at runtime;
 that is what the S3 mode of tools/image_smoke.py is for.
 
 """
+import io
 import unittest
 
 from unittest.mock import call, patch, mock_open, Mock
 
+from botocore.exceptions import ClientError
+from botocore.response import StreamingBody
 from botocore.stub import Stubber
 
 from core.s3 import S3Bucket
@@ -272,3 +275,65 @@ class S3BucketContentTypeTestCase(unittest.TestCase):
             })
             bucket.upload_from_string('a.webp', b'content')
             stubber.assert_no_pending_responses()
+
+
+class S3BucketSingleObjectTestCase(unittest.TestCase):
+    """The calls that address one object by its key.
+
+    Made on a real client, stubbed at its network edge, so botocore validates
+    the arguments and raises its own exceptions.
+    """
+    def setUp(self):
+        self.bucket = S3Bucket('access', 'secret', 'https://example.com/',
+                               'bucket_name', use_acl=False,
+                               cache_control='max-age=60')
+        self.stubber = Stubber(self.bucket.client)
+        self.stubber.activate()
+        self.addCleanup(self.stubber.deactivate)
+        self.addCleanup(self.stubber.assert_no_pending_responses)
+        self.where = {'Bucket': 'bucket_name', 'Key': 'a/b.jpg'}
+
+    def test_an_upload_can_send_no_acl_and_a_cache_control(self):
+        self.stubber.add_response('put_object', {}, {
+            **self.where, 'Body': b'content', 'ContentType': 'image/jpeg',
+            'CacheControl': 'max-age=60'})
+        self.bucket.upload_from_string('a/b.jpg', b'content')
+
+    def test_get(self):
+        self.stubber.add_response(
+            'get_object', {'Body': StreamingBody(io.BytesIO(b'content'), 7)},
+            self.where)
+        self.assertEqual(self.bucket.get('a/b.jpg').read(), b'content')
+
+    def test_get_of_a_missing_key(self):
+        self.stubber.add_client_error('get_object', 'NoSuchKey',
+                                      http_status_code=404,
+                                      expected_params=self.where)
+        with self.assertRaises(FileNotFoundError):
+            self.bucket.get('a/b.jpg')
+
+    def test_head(self):
+        self.stubber.add_response('head_object', {'ContentLength': 7},
+                                  self.where)
+        self.assertEqual(self.bucket.head('a/b.jpg')['ContentLength'], 7)
+
+    def test_head_of_a_missing_key(self):
+        # A HEAD response has no body, so its code is the bare status.
+        self.stubber.add_client_error('head_object', '404',
+                                      http_status_code=404,
+                                      expected_params=self.where)
+        self.assertIsNone(self.bucket.head('a/b.jpg'))
+
+    def test_delete_key(self):
+        self.stubber.add_response('delete_object', {}, self.where)
+        self.bucket.delete_key('a/b.jpg')
+
+    def test_any_other_error_is_raised(self):
+        for operation, method in (('get_object', self.bucket.get),
+                                  ('head_object', self.bucket.head),
+                                  ('delete_object', self.bucket.delete_key)):
+            with self.subTest(operation=operation):
+                self.stubber.add_client_error(operation, '403',
+                                              http_status_code=403)
+                with self.assertRaises(ClientError):
+                    method('a/b.jpg')

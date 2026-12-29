@@ -20,8 +20,8 @@ def make_photo(position=None, approved=0, **fields):
     user, _ = User.objects.get_or_create(username='potd_user')
     now = timezone.now()
     return Photo.objects.bulk_create([Photo(
-        photo='potd/x.jpg', thumb='potd/thumbs/x.jpg', user=user,
-        rotation_position=position,
+        user=user, rotation_position=position,
         approved_at=now.replace(hour=1, minute=0, second=0, microsecond=0) +
         timedelta(minutes=approved),
-        **{'caption': 'photo', 'date_added': now, **fields})])[0]
+        **{'photo': 'potd/x.jpg', 'thumb': 'potd/thumbs/x.jpg',
+           'caption': 'photo', 'date_added': now, **fields})])[0]
