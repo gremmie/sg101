@@ -3680,6 +3680,13 @@ him. **Brian agreed, 2026-09-28.**
 late. **Check on 2026-12-30** that `sg101-20260928T011812Z.dump` is gone. That
 reminder is in Brian's Google Tasks.
 
+**Checked 2026-12-30: it is gone**, with every other September dump. Listed from
+leopard with the job's own key (`aws s3 ls` in the `backup` container): 92 dumps,
+the oldest two from 2026-10-01 (due at the next midnight UTC), and at least one
+for every day from then to 2026-12-30. **Not checked:** that the expired dumps'
+non-current versions are then permanently deleted (`NoncurrentDays` 1). The job's
+key cannot list versions; the S3 console's "Show versions" can.
+
 **Criterion 5, bobcat — decided (Brian, 2026-09-28): not brought into the
 leopard plan; the machine's fate is decided outside it.** Nothing in the cutover
 depends on it. What a repoint would have added over S3 was two things. **Logs:**
