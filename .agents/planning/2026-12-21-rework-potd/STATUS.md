@@ -117,7 +117,8 @@ would let Pillow decode it at a reduced size.
 
 ## Step 4: Our own S3 storage class
 
-Not yet deployed. Migration `0006_photo_storage` runs no SQL.
+Commit `4cd9bebb`, **deployed 2026-12-29**. Migration `0006_photo_storage` runs no
+SQL.
 
 **What changed.** `core.storage.S3Storage`, over new `S3Bucket` calls (`get`,
 `head`, `delete_key`, no ACL, `Cache-Control`). The POTD image fields take
