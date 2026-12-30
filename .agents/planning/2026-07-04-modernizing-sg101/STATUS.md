@@ -3683,9 +3683,14 @@ reminder is in Brian's Google Tasks.
 **Checked 2026-12-30: it is gone**, with every other September dump. Listed from
 leopard with the job's own key (`aws s3 ls` in the `backup` container): 92 dumps,
 the oldest two from 2026-10-01 (due at the next midnight UTC), and at least one
-for every day from then to 2026-12-30. **Not checked:** that the expired dumps'
-non-current versions are then permanently deleted (`NoncurrentDays` 1). The job's
-key cannot list versions; the S3 console's "Show versions" can.
+for every day from then to 2026-12-30.
+
+**Permanent deletion works too**, seen the same day in the S3 console with "Show
+versions" on (the job's key cannot list versions). The four 2026-09-28 dumps,
+hidden at 2026-12-28 00:00 UTC, are down to their delete markers: the data is
+gone (`NoncurrentDays` 1). Those of 09-29 and 09-30, hidden one and two days
+later, still had theirs. **Not yet seen:** `expired-delete-markers` removing the
+0-byte markers left behind.
 
 **Criterion 5, bobcat — decided (Brian, 2026-09-28): not brought into the
 leopard plan; the machine's fate is decided outside it.** Nothing in the cutover
