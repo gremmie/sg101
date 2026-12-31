@@ -158,7 +158,8 @@ after its test was tightened.
 
 ## Step 5: S3 cutover
 
-Built 2026-12-30, **not deployed**. No migration.
+Commits `aa39c022` and `5d906287`, **deployed 2026-12-31**, and the site has
+served these images from the bucket since. No migration.
 
 **What changed.** `manage.py potd_copy_to_s3 [--verify]` copies every file the
 database names from disk to the bucket. `POTD_USE_S3`, read only by
@@ -195,4 +196,10 @@ a redirect to the bucket in Apache, or they break.
 **Measured, 2026-12-30.** The dev database names 1,150 files. The real client,
 against a local HTTP server, sent a 3 MB file from disk whole, with its type and
 `Cache-Control` and no ACL. 19 deliberate defects, all caught, one only after its
-test was tightened. The copy has not run against the real bucket.
+test was tightened.
+
+**Measured on leopard, 2026-12-31.** The copy took 1 min 1 s and `--verify` 21 s.
+It reported 0 failed both before and after the switch. Brian checked in a browser
+that the sidebar and today's photo come from the bucket, and so did a photo added
+in the admin and then deleted. An archive page (photo 28) links to the bucket
+too, and its image loads.
