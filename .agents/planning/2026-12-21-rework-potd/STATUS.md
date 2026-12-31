@@ -206,8 +206,8 @@ too, and its image loads.
 
 ## Step 6: Pending photos with approve and reject
 
-Not yet deployed. One migration, 0007, which adds the `PendingPhoto` table and
-runs no SQL on `Photo`. Deploy with `make prod-deploy`.
+Commit `fcc1514a`, **deployed 2026-12-31**. One migration, 0007, which adds the
+`PendingPhoto` table and runs no SQL on `Photo`.
 
 **What changed.** `PendingPhoto` holds a photo that is waiting for a decision,
 with its files under `potd/pending/`. `potd/moderation.py` approves or rejects
@@ -248,3 +248,10 @@ the title intact and the right date. Four simultaneous approvals of another gave
 one photo, one email and one badge. Two were rejected together with a reason, and
 no pending file was left. A trial `pick` for the next day chose the first one
 approved. 34 deliberate defects, all caught.
+
+**Measured on leopard, 2026-12-31.** One photo was rejected and another approved,
+the first of each against the real bucket. `email.log` has both emails as
+`potd_decision`, `outcome=sent`, with their subjects readable. Brian checked that
+the approved photo's image loads from the bucket, and that the admin gave its
+date as 2027-01-01. Not checked: that the rejected photo's files are gone from
+the bucket.
