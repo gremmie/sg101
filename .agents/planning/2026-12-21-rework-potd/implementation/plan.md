@@ -228,13 +228,8 @@ existing keys (§5.4, §8, R1.4, R1.5).
   exactly its key (via `S3Bucket`, bypassing `get_available_name`), skip
   objects already present at the same size; `--verify` HEADs every key,
   compares sizes and exits non-zero on any miss.
-- `production.py` switches `STORAGES["potd"]` to `POTD_S3_STORAGE` when `POTD_BUCKET`
-  is set. The bucket already exists (Step 4's prerequisite). Brian's runbook,
-  done in this order:
-  1. Deploy this step with leopard's `.env` not yet set.
-  2. Run the copy, then `--verify`.
-  3. Set the `POTD_*` vars in leopard's `.env` and restart.
-  4. Browser check.
+- `production.py` switches `STORAGES["potd"]` to `POTD_S3_STORAGE` when
+  `POTD_USE_S3` is set. The runbook is in `STATUS.md`, Step 5.
 - Remove `media/potd` from leopard after a settling period. That's a separate
   check-in.
 
@@ -247,7 +242,7 @@ existing keys (§5.4, §8, R1.4, R1.5).
 test, and the smoke tool. No row changes.
 
 **Demo.**
-- `--verify` reports all 1,148 referenced keys present.
+- `--verify` reports every referenced key present.
 - `/potd/`, an archive page and the sidebar load their images from the bucket
   host (checked in the browser's network panel).
 - A new admin add lands in the bucket.

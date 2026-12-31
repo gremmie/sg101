@@ -67,6 +67,12 @@ SECURE_HSTS_SECONDS = 604800
 # when media goes to object storage. Static files go through core's subclass of
 # Django's manifest storage, which also hashes the names JavaScript modules
 # import each other by (core/storage.py says why).
+#
+# The photo of the day's images move to their bucket when POTD_USE_S3 is set.
+# That is separate from the bucket's own settings so that potd_copy_to_s3 can
+# fill the bucket while the site still serves the images from disk. No other
+# settings module reads it: a development database can be a copy of
+# production's, whose names would then address production's files.
 STORAGES = {
     'default': {
         'BACKEND': 'django.core.files.storage.FileSystemStorage',
@@ -74,7 +80,7 @@ STORAGES = {
     'staticfiles': {
         'BACKEND': 'core.storage.ManifestStaticFilesStorage',
     },
-    'potd': {
+    'potd': POTD_S3_STORAGE if env.bool('POTD_USE_S3', default=False) else {
         'BACKEND': 'django.core.files.storage.FileSystemStorage',
     },
 }

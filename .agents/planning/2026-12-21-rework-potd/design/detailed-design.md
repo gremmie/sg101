@@ -590,11 +590,8 @@ Reverse: rebuild `Sequence.seq` from positions ordered ascending, and
 - All 1,150 names are plain ASCII (`[A-Za-z0-9._/-]`, measured 2026-12-21).
   The 7 unreferenced files are not copied.
 
-Cutover order: deploy the storage code with production still on
-`FileSystemStorage` → run the copy → run `--verify` → set the `POTD_*` env
-vars and switch `STORAGES['potd']` → browser check → after a settling period,
-remove `media/potd` from leopard. The nightly backup history keeps the
-pre-cutover copies.
+The cutover order is in `STATUS.md`, Step 5. The nightly backup history keeps
+the pre-cutover copies.
 
 ```mermaid
 erDiagram
@@ -713,9 +710,7 @@ erDiagram
    `s3:ListBucket` on `<bucket>` itself: without it S3 answers a `HEAD` on a
    missing key with 403, not 404, and `exists()` raises. Either a new key
    (`POTD_ACCESS_KEY`/`POTD_SECRET_KEY`) or the existing one's policy extended.
-4. Set the `POTD_*` env vars in leopard's `.env`; deploy with `make
-   prod-deploy` (migrations).
-5. Run `potd_copy_to_s3`, then `--verify`, during the storage cutover.
+4. The storage cutover: `STATUS.md`, Step 5.
 
 ## Appendices
 

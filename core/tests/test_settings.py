@@ -1037,7 +1037,38 @@ class PotdStorageSettingsTests(SimpleTestCase):
         'POTD_REGION': 'eu-west-9',
         'POTD_ACCESS_KEY': 'potd-access',
         'POTD_SECRET_KEY': 'potd-secret',
+        'POTD_USE_S3': None,
     }
+
+    def current_storage(self, module, use_s3):
+        code, out, err = _run(
+            {**self.ENV, 'DJANGO_SETTINGS_MODULE': module,
+             'POTD_USE_S3': use_s3}, snippet=POTD_STORAGE_SNIPPET)
+        self.assertEqual(code, 0, msg=err)
+        return json.loads(out)
+
+    def test_the_switch_moves_production_to_the_bucket(self):
+        current, s3 = self.current_storage('sg101.settings.production', 'True')
+        self.assertEqual(current, s3)
+        self.assertEqual(current['BACKEND'], 'core.storage.S3Storage')
+
+    def test_the_switch_can_be_off_by_name(self):
+        current, _ = self.current_storage('sg101.settings.production', 'False')
+        self.assertEqual(current['BACKEND'],
+                         'django.core.files.storage.FileSystemStorage')
+
+    def test_development_ignores_the_switch(self):
+        current, _ = self.current_storage('sg101.settings.dev', 'True')
+        self.assertEqual(current['BACKEND'],
+                         'django.core.files.storage.FileSystemStorage')
+
+    def test_production_will_not_start_switched_to_an_unnamed_bucket(self):
+        code, _, err = _run(
+            {**self.ENV, 'DJANGO_SETTINGS_MODULE': 'sg101.settings.production',
+             'POTD_USE_S3': 'True', 'POTD_BUCKET': None},
+            snippet="import django; django.setup()")
+        self.assertNotEqual(code, 0)
+        self.assertIn('S3Storage needs a bucket_name', err)
 
     def test_the_deployments_use_local_disk_and_know_the_bucket(self):
         """Development especially: its database can be a copy of production's,

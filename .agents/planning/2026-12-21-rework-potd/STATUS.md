@@ -155,3 +155,44 @@ links to images doesn't need one.
 readable, with the right type and `Cache-Control`; it reads back twice; once
 deleted, the public URL answers 403. 29 deliberate defects, all caught, one only
 after its test was tightened.
+
+## Step 5: S3 cutover
+
+Built 2026-12-30, **not deployed**. No migration.
+
+**What changed.** `manage.py potd_copy_to_s3 [--verify]` copies every file the
+database names from disk to the bucket. `POTD_USE_S3`, read only by
+`production.py`, moves the site to the bucket.
+
+**Where it departs from the design** (Brian agreed, 2026-12-30):
+
+- **The switch is a variable of its own**, not the presence of `POTD_BUCKET`.
+  The copy needs the bucket's settings, and has to run before the site moves.
+- The copy runs only with the production settings, for the same reason that dev
+  never uses the bucket.
+- A file that is in the bucket but not on disk is counted, not an error: one
+  added after the switch is like that. So both modes can be run again later.
+
+**The runbook, on leopard:**
+
+1. Put the `POTD_*` bucket values in `.env`, without `POTD_USE_S3`.
+2. `git pull`, then `make prod-up`.
+3. `make prod-manage cmd="potd_copy_to_s3"`, then
+   `make prod-manage cmd="potd_copy_to_s3 --verify"`.
+4. Set `POTD_USE_S3=True` in `.env`, `make prod-up`, and `--verify` again. If a
+   photo was added since the copy, run the copy again first.
+5. In a browser: `/potd/`, an archive page and the sidebar load their images from
+   the bucket, and a photo added in the admin lands there.
+
+`make prod-up`, not a restart, because a container keeps the `.env` it was
+created with. To go back, unset `POTD_USE_S3` and `make prod-up`; the files of a
+photo added since the switch are only in the bucket.
+
+**Before `media/potd` is removed from leopard:** 13 forum posts from 2011-2013
+show images straight from `/media/potd/` (counted in the dev database). They need
+a redirect to the bucket in Apache, or they break.
+
+**Measured, 2026-12-30.** The dev database names 1,150 files. The real client,
+against a local HTTP server, sent a 3 MB file from disk whole, with its type and
+`Cache-Control` and no ACL. 19 deliberate defects, all caught, one only after its
+test was tightened. The copy has not run against the real bucket.
