@@ -18,6 +18,10 @@ from django.core.management.base import BaseCommand, CommandError
 from potd.models import Photo
 
 
+# How many files go by between reports of how many have been checked.
+PROGRESS_EVERY = 100
+
+
 def referenced_names():
     """The names of all the photos' files, each of them once."""
     names = set()
@@ -50,7 +54,7 @@ class Command(BaseCommand):
         names = referenced_names()
         same = copied = bucket_only = failed = 0
 
-        for name in names:
+        for number, name in enumerate(names, 1):
             head = bucket.head(name)
             if not disk.exists(name):
                 if head:
@@ -70,7 +74,11 @@ class Command(BaseCommand):
                 with disk.open(name) as f:
                     bucket.upload_from_file(name, f)
                 copied += 1
-                self.stdout.write('%s: copied' % name)
+                self.stdout.write('[%d/%d] %s: copied' % (
+                    number, len(names), name))
+
+            if number % PROGRESS_EVERY == 0:
+                self.stdout.write('%d of %d checked' % (number, len(names)))
 
         self.stdout.write(
             '%d files: %d already in the bucket, %d copied, %d only in the '

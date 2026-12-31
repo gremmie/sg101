@@ -12,6 +12,7 @@ from unittest import mock
 from django.core.management import CommandError, call_command
 from django.test import TestCase, override_settings
 
+from potd.management.commands import potd_copy_to_s3
 from potd.tests.factories import make_photo
 
 
@@ -144,6 +145,22 @@ class CopyToS3Tests(TestCase):
                 self.bucket.objects = objects
                 self.assertFails('--verify', naming='potd/a.jpg: ' + problem)
                 self.assertEqual(self.bucket.uploaded, [])
+
+    def test_each_copy_says_how_far_along_it_is(self):
+        out = self.run_command()
+        self.assertIn('[1/2] potd/a.jpg: copied', out)
+        self.assertIn('[2/2] potd/thumbs/a.jpg: copied', out)
+
+    def test_progress_shows_even_when_nothing_is_copied(self):
+        make_photo(photo='potd/b.jpg', thumb='')
+        self.write('potd/b.jpg', b'another')
+        self.run_command()
+        with mock.patch.object(potd_copy_to_s3, 'PROGRESS_EVERY', 2):
+            for args in ((), ('--verify',)):
+                with self.subTest(args=args):
+                    out = self.run_command(*args)
+                    self.assertEqual(out.count(' checked'), 1)
+                    self.assertIn('2 of 3 checked', out)
 
     def test_it_runs_only_in_production(self):
         """Any other database can hold production's names with other files."""
