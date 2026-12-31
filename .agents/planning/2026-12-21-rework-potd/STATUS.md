@@ -203,3 +203,48 @@ It reported 0 failed both before and after the switch. Brian checked in a browse
 that the sidebar and today's photo come from the bucket, and so did a photo added
 in the admin and then deleted. An archive page (photo 28) links to the bucket
 too, and its image loads.
+
+## Step 6: Pending photos with approve and reject
+
+Not yet deployed. One migration, 0007, which adds the `PendingPhoto` table and
+runs no SQL on `Photo`. Deploy with `make prod-deploy`.
+
+**What changed.** `PendingPhoto` holds a photo that is waiting for a decision,
+with its files under `potd/pending/`. `potd/moderation.py` approves or rejects
+it and emails the member, as category `potd_decision`. The admin has a list of
+pending photos with both actions, both as buttons on each photo's page, and a
+page that asks for a reason before rejecting. Until Step 7, only an admin can
+create a pending photo.
+
+**Where it departs from the design** (Brian agreed, 2026-12-31):
+
+- **The buttons on a photo's page save the form first.** Separate approve and
+  reject URLs would have dropped a title that had just been corrected. There is
+  one extra URL, `reject/?ids=…`, which both routes to a rejection use.
+- `Photo.date_added` is a default now, not set in `save()`, so an approved photo
+  keeps the date it was submitted.
+- Approving several takes the oldest submission first, however the list is
+  sorted. One that fails is reported, and the rest go on.
+- An inactive member gets no email about an approval either.
+- **Deleting a pending photo, rather than rejecting it, emails nobody.** Its
+  files go too.
+- `PhotoBase` holds only the fields that are the same in both models. The images
+  and the user differ, in folder and in reverse name.
+
+**Two clicks can't approve a photo twice.** `moderation` locks the row, and so
+does the admin before it saves the form: saving a copy read before the first
+click had committed would have put the row back.
+
+**An email that can't be queued doesn't undo the decision.** It is logged. The
+callback must be a function and not a `partial`, because Django's log message
+reads its name, and would raise an error of its own.
+
+**An approval that fails while copying can leave a copied file behind**, which
+nothing refers to. The photo stays pending.
+
+**Measured on the dev stack, 2026-12-31.** In a browser, a photo with quotes and
+`&` in its corrected title was approved, and the real worker sent the email with
+the title intact and the right date. Four simultaneous approvals of another gave
+one photo, one email and one badge. Two were rejected together with a reason, and
+no pending file was left. A trial `pick` for the next day chose the first one
+approved. 34 deliberate defects, all caught.

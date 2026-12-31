@@ -6,7 +6,7 @@ from django.core.files.uploadedfile import UploadedFile
 
 from core.images.process import ImageRejected, prepare_image
 from core.images.upload import make_key
-from potd.models import Photo
+from potd.models import PendingPhoto, Photo
 from user_photos.forms import UploadImageField
 
 
@@ -81,3 +81,10 @@ class PhotoAdminForm(forms.ModelForm):
         if self.thumb_file:
             self.instance.thumb = self.thumb_file
         return super().save(commit)
+
+
+class PendingPhotoAdminForm(PhotoAdminForm):
+    """The same for a photo that is waiting for approval."""
+    class Meta:
+        model = PendingPhoto
+        fields = ['photo', 'caption', 'description', 'rights_confirmed', 'user']

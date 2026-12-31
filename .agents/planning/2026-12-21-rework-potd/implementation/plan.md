@@ -11,7 +11,7 @@ there.
 - [x] Prerequisite for Step 4: Brian creates the POTD bucket (design §8)
 - [x] Step 4: Our own S3 storage class
 - [x] Step 5: S3 cutover
-- [ ] Step 6: Pending photos with approve and reject
+- [x] Step 6: Pending photos with approve and reject
 - [ ] Step 7: Member submissions
 - [ ] Step 8: Schedule visibility
 

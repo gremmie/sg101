@@ -1,0 +1,27 @@
+{% extends "admin/base_site.html" %}
+{# Django's styles for the buttons of its own delete page depend on this class. #}
+{% block bodyclass %}{{ block.super }} delete-confirmation{% endblock %}
+{% block breadcrumbs %}
+<div class="breadcrumbs">
+<a href="{% url 'admin:index' %}">Home</a>
+&rsaquo; <a href="{% url 'admin:app_list' app_label=opts.app_label %}">{{ opts.app_config.verbose_name }}</a>
+&rsaquo; <a href="{% url 'admin:potd_pendingphoto_changelist' %}">{{ opts.verbose_name_plural|capfirst }}</a>
+&rsaquo; Reject
+</div>
+{% endblock %}
+{% block content %}
+<p>{{ photos|pluralize:"This photo,These photos" }} will be deleted, and {{ photos|pluralize:"the member,each member" }} will be emailed.</p>
+<ul>
+{% for photo in photos %}
+<li><img src="{{ photo.thumb.url }}" alt=""><br>{{ photo.caption }}, from {{ photo.user.username }}</li>
+{% endfor %}
+</ul>
+<form method="post">{% csrf_token %}
+<p><label for="id_reason">Reason (optional). It is included in {{ photos|pluralize:"the email,every email" }}. Without one, a general note is sent.</label></p>
+<p><textarea name="reason" id="id_reason" class="vLargeTextField" rows="5" cols="60"></textarea></p>
+<div>
+<input type="submit" value="Reject">
+<a href="{% url 'admin:potd_pendingphoto_changelist' %}" class="button cancel-link">Cancel</a>
+</div>
+</form>
+{% endblock %}

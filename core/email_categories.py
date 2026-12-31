@@ -26,6 +26,8 @@ class EmailCategory(StrEnum):
     TOPIC_NOTIFICATION = 'topic_notification'
     PM_NOTIFICATION = 'pm_notification'
     CONTACT_FORM = 'contact_form'
+    # A member's photo of the day submission was approved or rejected.
+    POTD_DECISION = 'potd_decision'
     # Flags, spam trips, pending downloads and links -- the email_admins and
     # email_managers family.
     ADMIN_NOTIFICATION = 'admin_notification'
@@ -47,6 +49,7 @@ SUBJECT_SAFE = frozenset({
     EmailCategory.EMAIL_CHANGE,
     EmailCategory.TOPIC_NOTIFICATION,
     EmailCategory.ADMIN_NOTIFICATION,
+    EmailCategory.POTD_DECISION,
 })
 
 # A private message's subject line and a contact form's are written by members,

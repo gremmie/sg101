@@ -2,9 +2,17 @@
 from datetime import timedelta
 
 from django.contrib.auth.models import User
+from django.core.files.base import ContentFile
 from django.utils import timezone
 
-from potd.models import Photo
+from core.tests.images.imagemakers import png_bytes
+from potd.models import PendingPhoto, Photo
+
+
+def make_member():
+    """The member that every photo here belongs to."""
+    return User.objects.get_or_create(
+        username='potd_user', defaults={'email': 'potd_user@example.com'})[0]
 
 
 def make_photo(position=None, approved=0, **fields):
@@ -17,7 +25,7 @@ def make_photo(position=None, approved=0, **fields):
     bulk_create() skips Photo.save(), which would read the image to make a
     thumbnail.
     """
-    user, _ = User.objects.get_or_create(username='potd_user')
+    user = make_member()
     now = timezone.now()
     return Photo.objects.bulk_create([Photo(
         user=user, rotation_position=position,
@@ -25,3 +33,23 @@ def make_photo(position=None, approved=0, **fields):
         timedelta(minutes=approved),
         **{'photo': 'potd/x.jpg', 'thumb': 'potd/thumbs/x.jpg',
            'caption': 'photo', 'date_added': now, **fields})])[0]
+
+
+def make_pending(**fields):
+    """Create a PendingPhoto with real files behind it, a.png for both."""
+    return PendingPhoto.objects.create(**{
+        'user': make_member(), 'caption': 'pending', 'rights_confirmed': True,
+        'photo': ContentFile(png_bytes(size=(40, 30)), 'a.png'),
+        'thumb': ContentFile(png_bytes(size=(10, 10)), 'a.png'), **fields})
+
+
+def stored(*photos):
+    """Which of the photos' files are still stored, in order."""
+    return [field.storage.exists(field.name)
+            for p in photos for field in (p.photo, p.thumb)]
+
+
+def read(field):
+    """The bytes of a photo's file, opened afresh."""
+    with field.storage.open(field.name) as f:
+        return f.read()

@@ -307,7 +307,7 @@ class PotdImageAdminTests(TestCase):
         photo = self.stored_photo(1)
         Photo.objects.filter(pk=photo.pk).update(thumb=None)
 
-        with mock.patch('potd.admin.logger') as logger:
+        with mock.patch('potd.moderation.logger') as logger:
             with self.captureOnCommitCallbacks(execute=True):
                 self.delete(photo)
 
@@ -326,7 +326,7 @@ class PotdImageAdminTests(TestCase):
             real_delete(name)
 
         with (mock.patch.object(storage, 'delete', delete),
-              mock.patch('potd.admin.logger') as logger):
+              mock.patch('potd.moderation.logger') as logger):
             with self.captureOnCommitCallbacks(execute=True):
                 response = self.delete(photo)
 

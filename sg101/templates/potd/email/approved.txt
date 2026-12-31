@@ -1,0 +1,14 @@
+{% autoescape off %}Hello {{ username }},
+
+Your photo "{{ title }}" has been approved. It will be the photo of the day on {{ run_date|date:"l, F j, Y" }}.
+
+You can see it that day here:
+
+{{ potd_link }}
+
+Thank you for sharing it with us!
+
+Regards,
+
+The staff at {{ site_name }}
+{% endautoescape %}

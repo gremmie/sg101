@@ -1,0 +1,10 @@
+{% autoescape off %}Hello {{ username }},
+
+{% if reason %}Thank you for sending "{{ title }}". We've decided not to use it as a photo of the day, for this reason:
+
+{{ reason }}{% else %}Thank you for sending "{{ title }}". We've decided not to use it as a photo of the day, but we'd be glad to see others.{% endif %}
+
+Regards,
+
+The staff at {{ site_name }}
+{% endautoescape %}

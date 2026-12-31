@@ -82,6 +82,8 @@ from core.functions import email_admins  # noqa: E402
 from messages.forms import notify_receiver  # noqa: E402
 from messages.models import Message  # noqa: E402
 from forums.views.subscriptions import notify_topic_subscribers  # noqa: E402
+from potd.models import PendingPhoto, Photo  # noqa: E402
+from potd.moderation import send_approval, send_rejection  # noqa: E402
 from sg101.celery import app as celery_app  # noqa: E402
 
 def send_inline():
@@ -305,6 +307,17 @@ def contact_form(to):
     return 'contact/contact_email.txt'
 
 
+def potd_decision(to):
+    """potd.moderation.send_approval() and send_rejection(), with and without a
+    reason."""
+    fields = {'user': User(username=SCRATCH, email=to),
+              'caption': 'Smoke test photo'}
+    send_approval(Photo(**fields), timezone.localdate())
+    send_rejection(PendingPhoto(**fields), 'The reason it was rejected.')
+    send_rejection(PendingPhoto(**fields), '')
+    return 'potd/email/approved.txt + rejected.txt'
+
+
 def admin_notification(to):
     """core.functions.email_admins() -- the flag/spam/pending-approval family."""
     with override_settings(ADMINS=(('Email smoke', to),)):
@@ -335,6 +348,7 @@ COVERED = {
     EmailCategory.TOPIC_NOTIFICATION: topic_notification,
     EmailCategory.PM_NOTIFICATION: pm_notification,
     EmailCategory.CONTACT_FORM: contact_form,
+    EmailCategory.POTD_DECISION: potd_decision,
     EmailCategory.ADMIN_NOTIFICATION: admin_notification,
     # Nothing sends as UNCATEGORIZED deliberately -- it exists for a caller
     # that forgot one, or a task serialized before the vocabulary did. The

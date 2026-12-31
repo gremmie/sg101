@@ -18,24 +18,53 @@ def potd_storage():
     return storages['potd']
 
 
-class Photo(models.Model):
+class PhotoBase(models.Model):
+    """What a photo has whether or not it has been approved."""
+    caption = models.CharField('title', max_length=128)
+    description = models.TextField(blank=True,
+            help_text='Optional. Markdown, as in a forum post.')
+    date_added = models.DateTimeField(default=timezone.now, editable=False)
+    rights_confirmed = models.BooleanField(default=False,
+            help_text='The member took this photo or has permission to share it.')
+
+    class Meta:
+        abstract = True
+
+    def __str__(self):
+        return '%s (%s)' % (self.caption, self.pk)
+
+
+class PendingPhoto(PhotoBase):
+    """
+    A photo waiting for an admin to approve or reject it, which potd.moderation
+    does.
+
+    """
+    photo = models.ImageField(storage=potd_storage,
+                              upload_to='potd/pending/%Y/%m/%d')
+    thumb = models.ImageField(storage=potd_storage,
+                              upload_to='potd/pending/%Y/%m/%d/thumbs')
+    user = models.ForeignKey(User, related_name='pending_potd_set',
+                             on_delete=models.CASCADE)
+    ip_address = models.GenericIPAddressField('IP address', null=True,
+                                              editable=False)
+
+    class Meta:
+        ordering = ('date_added', 'pk')
+
+
+class Photo(PhotoBase):
     """Model to represent a POTD"""
     photo = models.ImageField(storage=potd_storage, upload_to='potd/%Y/%m/%d')
     thumb = models.ImageField(storage=potd_storage,
                               upload_to='potd/%Y/%m/%d/thumbs',
                               blank=True, null=True)
-    caption = models.CharField('title', max_length=128)
-    description = models.TextField(blank=True,
-            help_text='Optional. Markdown, as in a forum post.')
     # Descriptions were HTML before they were Markdown. This is shown for a
     # photo that has no Markdown description.
     legacy_description = models.TextField('Legacy description (HTML)',
                                           blank=True, editable=False)
     user = models.ForeignKey(User, related_name='potd_set',
                              on_delete=models.CASCADE)
-    date_added = models.DateTimeField()
-    rights_confirmed = models.BooleanField(default=False,
-            help_text='The member took this photo or has permission to share it.')
     potd_count = models.IntegerField(default=0)
     approved_at = models.DateTimeField(default=timezone.now, editable=False)
     # None: approved, waiting to debut.
@@ -47,17 +76,8 @@ class Photo(models.Model):
     class Meta:
         ordering = ('-date_added', '-caption')
 
-    def __str__(self):
-        return u'%s (%s)' % (self.caption, self.pk)
-
     def get_absolute_url(self):
         return reverse('potd-archive', args=[str(self.id)])
-
-    def save(self, *args, **kwargs):
-        if not self.pk:
-            self.date_added = timezone.now()
-
-        super(Photo, self).save(*args, **kwargs)
 
     @property
     def description_html(self):
