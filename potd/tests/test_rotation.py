@@ -195,3 +195,85 @@ class ProjectionTests(TestCase):
 
     def test_a_photo_that_has_debuted_has_no_run_date(self):
         self.assertIsNone(rotation.projected_run_date(make_photo(3), day(0)))
+
+
+class ScheduleSummaryTests(TestCase):
+
+    def test_it_matches_the_picks_that_follow(self):
+        for position in (1, 2, 3):
+            make_photo(position)
+        rotation.pick(day(0))
+        later, sooner = make_photo(approved=2), make_photo(approved=1)
+
+        summary = rotation.schedule_summary(day(0))
+
+        self.assertEqual(summary.queued, [(sooner, day(1)), (later, day(2))])
+        self.assertEqual(pick_days(1, 2), [sooner.pk, later.pk])
+        with patch('potd.rotation._reshuffle',
+                   side_effect=rotation._reshuffle) as shuffler:
+            pick_days(3, 4)
+            shuffler.assert_not_called()
+            rotation.pick(day(5))
+            shuffler.assert_called_once()
+        self.assertEqual(summary.next_reshuffle, day(5))
+
+    def test_with_nothing_waiting(self):
+        make_photo(1)
+        rotation.pick(day(0))
+
+        self.assertEqual(rotation.schedule_summary(day(0)), ([], day(1)))
+
+
+class RotationStatusTests(TestCase):
+
+    def test_a_rotation_day(self):
+        # One that has debuted isn't in this rotation, nor is one waiting to.
+        for position in (0, 1, 2, 3, None):
+            make_photo(position)
+        DailyPick.objects.create(
+            date=day(0), photo=Photo.objects.get(rotation_position=2), position=2)
+
+        status = rotation.rotation_status(day(0))
+
+        self.assertEqual(status, (False, 2, 3, day(3)))
+
+    def test_a_debut_day(self):
+        make_photo(1)
+        make_photo()
+        rotation.pick(day(0))
+
+        status = rotation.rotation_status(day(0))
+
+        self.assertTrue(status.is_debut)
+        self.assertEqual(status.next_reshuffle, day(2))
+
+    def test_deleted_photos_are_not_counted(self):
+        photos = [make_photo(n) for n in (1, 2, 3, 4)]
+        pick_days(0, 2)
+        photos[0].delete()
+        photos[3].delete()
+
+        status = rotation.rotation_status(day(2))
+
+        self.assertEqual((status.number, status.total), (2, 2))
+
+    def test_the_day_of_a_reshuffle(self):
+        for position in (0, 1, 2):
+            make_photo(position)
+        pick_days(0, 2)
+
+        self.assertEqual(rotation.rotation_status(day(2)), (False, 1, 3, day(5)))
+
+    def test_a_late_pick_describes_the_photo_still_showing(self):
+        for position in (1, 2, 3):
+            make_photo(position)
+        rotation.pick(day(0))
+
+        self.assertEqual(rotation.rotation_status(day(1)), (False, 1, 3, day(3)))
+
+    def test_no_photo_of_the_day(self):
+        self.assertIsNone(rotation.rotation_status(day(0)))
+
+        make_photo(1)
+        rotation.pick(day(0)).photo.delete()
+        self.assertIsNone(rotation.rotation_status(day(0)))

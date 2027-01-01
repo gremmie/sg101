@@ -8,7 +8,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from core.functions import get_ip
-from potd import moderation
+from potd import moderation, rotation
 from potd.forms import SubmitForm
 from potd.models import DailyPick, PendingPhoto, Photo
 
@@ -18,6 +18,7 @@ def view(request):
     return render(request, 'potd/view.html', {
         'potd': potd,
         'is_current': True,
+        'rotation': rotation.rotation_status(),
         })
 
 

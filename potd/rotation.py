@@ -6,14 +6,27 @@ On the other days the rotation continues: every photo that has debuted, in a
 shuffled order, reshuffled once they have all been shown.
 
 """
-from datetime import timedelta
+from datetime import date, timedelta
 import random
+from typing import NamedTuple
 
 from django.db import IntegrityError, transaction
 from django.db.models import F, Q
 from django.utils import timezone
 
 from potd.models import DailyPick, Photo
+
+
+class ScheduleSummary(NamedTuple):
+    queued: list[tuple[Photo, date]]    # Each waiting photo and its run date.
+    next_reshuffle: date
+
+
+class RotationStatus(NamedTuple):
+    is_debut: bool
+    number: int | None      # Both are None for a debut.
+    total: int | None
+    next_reshuffle: date
 
 
 def pick(today=None):
@@ -60,6 +73,34 @@ def next_reshuffle_date(today=None):
     """
     days = queue().count() + _rest_of_rotation().count()
     return _first_open_date(today) + timedelta(days=days)
+
+
+def schedule_summary(today=None):
+    """Returns what is coming up, as things stand, for the admins."""
+    first = _first_open_date(today)
+    return ScheduleSummary(
+        [(photo, first + timedelta(days=n)) for n, photo in enumerate(queue())],
+        next_reshuffle_date(today))
+
+
+def rotation_status(today=None):
+    """
+    Returns where the photo of the day falls in the rotation, or None if there
+    isn't a photo of the day.
+
+    """
+    last = DailyPick.objects.order_by('-date').first()
+    if last is None or last.photo_id is None:
+        return None
+
+    number = total = None
+    if last.position is not None:
+        # Counted, because a deleted photo leaves a gap in the positions.
+        rotating = Photo.objects.filter(rotation_position__gt=0)
+        number = rotating.filter(rotation_position__lte=last.position).count()
+        total = rotating.count()
+    return RotationStatus(last.position is None, number, total,
+                          next_reshuffle_date(today))
 
 
 def _pick_for(day):

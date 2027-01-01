@@ -35,6 +35,14 @@
             Submitted by
             {% profile_link potd.user.username %} on {{ potd.date_added|date:"d F Y" }}.<br />
             This photo has been Photo of the Day {{ potd.potd_count }} time{{ potd.potd_count|pluralize }}.
+            {% if rotation %}
+            <br />
+            {% if rotation.is_debut %}
+            This is this photo's first appearance as photo of the day. It joins the rotation at the next shuffle, expected around {{ rotation.next_reshuffle|date:"F Y" }}.
+            {% else %}
+            This photo is #{{ rotation.number }} of {{ rotation.total }} in the current rotation. The next shuffle is expected around {{ rotation.next_reshuffle|date:"F Y" }}.
+            {% endif %}
+            {% endif %}
             </em>
          </p>
       </div>

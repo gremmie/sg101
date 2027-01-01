@@ -300,3 +300,31 @@ pins that moment.
 **Checked in production, 2027-01-01.** Brian submitted a photo: its thumbnail
 loaded from the bucket, the admin email's link opened it, and the dashboard
 counted it. Withdrawing it made the count go away.
+
+## Step 8: Schedule visibility
+
+Not yet deployed. One migration, 0008, which registers the
+`QueuedPhoto` proxy and runs no SQL on `Photo`.
+
+**What changed.** The pending list in the admin opens with the date of the next
+shuffle and each waiting photo's run date. A new read-only list, "Queued photos",
+shows the waiting photos in the order they debut, with a "Runs on" column.
+`/potd/` says where the photo falls in the rotation, or that it is a debut, and
+the month of the next shuffle.
+
+**Where it departs from the design** (Brian agreed, 2027-01-01):
+
+- **The number on the page is counted, not the stored position.** Positions keep
+  their gaps when a photo is deleted, so the design's version could have said
+  "#575 of 574". Deleting an earlier photo can make a number repeat for a day.
+- **Archive pages don't have the line.** It would say when an old photo is due
+  again, and the debut wording would be wrong there after the day itself.
+- `rotation_status()` takes no photo, since it only ever describes the latest
+  pick.
+
+**Measured on the dev stack, 2027-01-01.** With three photos waiting, the dates
+shown were those of a trial `pick` for each of the next three days, which was
+rolled back. In a browser, `/potd/` showed the debut wording for that day's photo
+and "#137 of 575" for the day before's. No sideways scroll at 320 or 400 px. 26
+deliberate defects, all caught, one (the Queue's sort links) only after its test
+was corrected.

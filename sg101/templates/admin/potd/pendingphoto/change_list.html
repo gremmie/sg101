@@ -1,0 +1,13 @@
+{% extends "admin/change_list.html" %}
+{% block object-tools %}
+{{ block.super }}
+<p>
+Next shuffle: {{ schedule.next_reshuffle|date:"F j, Y" }}.
+{% if schedule.queued %}
+<a href="{% url 'admin:potd_queuedphoto_changelist' %}">Waiting to debut</a>:
+{% for photo, day in schedule.queued %}{{ photo.caption }} ({{ day|date:"F j, Y" }}){% if not forloop.last %}, {% endif %}{% endfor %}.
+{% else %}
+No photos are waiting to debut.
+{% endif %}
+</p>
+{% endblock %}

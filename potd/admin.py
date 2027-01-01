@@ -18,13 +18,25 @@ from core.images.upload import make_key
 from potd import moderation, rotation
 from potd.forms import (JPEG_QUALITY, THUMB_SIZE, PendingPhotoAdminForm,
                         PhotoAdminForm)
-from potd.models import DailyPick, PendingPhoto, Photo
+from potd.models import DailyPick, PendingPhoto, Photo, QueuedPhoto
 from potd.moderation import delete_file, delete_files
 
 
 logger = logging.getLogger(__name__)
 
 IMG_TAG = '<img src="{}" alt="thumbnail" />'
+
+
+class ReadOnlyMixin:
+    """Lets the admin look, and nothing more."""
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 class DeletesFilesMixin:
@@ -133,6 +145,10 @@ class PendingPhotoAdmin(DeletesFilesMixin, admin.ModelAdmin):
                  name='potd_pendingphoto_reject'),
         ] + super().get_urls()
 
+    def changelist_view(self, request, extra_context=None):
+        return super().changelist_view(request, {
+            'schedule': rotation.schedule_summary(), **(extra_context or {})})
+
     def thumbnail(self, obj):
         return format_html(IMG_TAG, obj.thumb.url)
 
@@ -221,7 +237,29 @@ class PendingPhotoAdmin(DeletesFilesMixin, admin.ModelAdmin):
         return redirect('admin:potd_pendingphoto_changelist')
 
 
-class DailyPickAdmin(admin.ModelAdmin):
+class QueuedPhotoAdmin(ReadOnlyMixin, admin.ModelAdmin):
+    """The photos waiting to debut, next one first."""
+    list_display = ['title', 'thumbnail', 'user', 'approved_at', 'runs_on']
+    list_display_links = None
+    list_select_related = ['user']
+    ordering = ['approved_at', 'pk']
+    sortable_by = []
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).filter(rotation_position=None)
+
+    def title(self, obj):
+        return format_html('<a href="{}">{}</a>', reverse(
+            'admin:potd_photo_change', args=[obj.pk]), obj.caption)
+
+    def thumbnail(self, obj):
+        return format_html(IMG_TAG, obj.thumb.url)
+
+    def runs_on(self, obj):
+        return rotation.projected_run_date(obj)
+
+
+class DailyPickAdmin(ReadOnlyMixin, admin.ModelAdmin):
     """The history of picks, which only the daily pick writes."""
     list_display = ('date', 'photo', 'thumbnail', 'position')
     list_select_related = ('photo', )
@@ -230,16 +268,8 @@ class DailyPickAdmin(admin.ModelAdmin):
     def thumbnail(self, obj):
         return format_html(IMG_TAG, obj.photo.thumb.url) if obj.photo else ''
 
-    def has_add_permission(self, request):
-        return False
-
-    def has_change_permission(self, request, obj=None):
-        return False
-
-    def has_delete_permission(self, request, obj=None):
-        return False
-
 
 admin.site.register(Photo, PhotoAdmin)
 admin.site.register(PendingPhoto, PendingPhotoAdmin)
+admin.site.register(QueuedPhoto, QueuedPhotoAdmin)
 admin.site.register(DailyPick, DailyPickAdmin)

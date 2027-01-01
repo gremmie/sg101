@@ -109,6 +109,12 @@ class Photo(PhotoBase):
         }
 
 
+class QueuedPhoto(Photo):
+    """A photo waiting to debut, so that the admin can list them separately."""
+    class Meta:
+        proxy = True
+
+
 class DailyPickManager(models.Manager):
     """
     Manager for the DailyPick model.

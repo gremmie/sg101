@@ -1,5 +1,6 @@
 """Tests for the photo of the day pages."""
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
+from unittest.mock import patch
 
 from django.template import Context, Template
 from django.test import TestCase
@@ -54,6 +55,49 @@ class TodaysPhotoTests(TestCase):
                 response = self.client.get(reverse('potd-view'))
                 self.assertContains(response, "there doesn't seem to be a photo")
                 self.assertFalse(self.new.can_comment_on())
+
+
+class RotationLineTests(TestCase):
+
+    def setUp(self):
+        # Two days before the end of the month, by the local clock.
+        patcher = patch('django.utils.timezone.localdate',
+                        return_value=date(2027, 1, 30))
+        patcher.start()
+        self.addCleanup(patcher.stop)
+
+    def test_a_rotation_day(self):
+        photos = [make_photo(n) for n in (1, 2, 3)]
+        DailyPick.objects.create(date=date(2027, 1, 30), photo=photos[1],
+                                 position=2)
+
+        response = self.client.get(reverse('potd-view'))
+
+        # The next shuffle is on February 1.
+        self.assertContains(
+            response, 'This photo is #2 of 3 in the current rotation. The next '
+            'shuffle is expected around February 2027.')
+        self.assertNotContains(response, 'first appearance')
+
+    def test_a_debut_day(self):
+        make_photo(1)
+        DailyPick.objects.create(date=date(2027, 1, 30), photo=make_photo(0))
+
+        response = self.client.get(reverse('potd-view'))
+
+        self.assertContains(
+            response, "This is this photo's first appearance as photo of the "
+            'day. It joins the rotation at the next shuffle, expected around '
+            'February 2027.')
+        self.assertNotContains(response, 'in the current rotation')
+
+    def test_an_archive_page_does_not_say(self):
+        photo = make_photo(1)
+        DailyPick.objects.create(date=date(2027, 1, 30), photo=photo, position=1)
+
+        response = self.client.get(reverse('potd-archive', args=[photo.pk]))
+
+        self.assertNotContains(response, 'shuffle')
 
 
 class PhotoLinkTests(TestCase):
