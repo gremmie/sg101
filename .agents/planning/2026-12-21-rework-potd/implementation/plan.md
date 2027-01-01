@@ -13,7 +13,7 @@ there.
 - [x] Step 5: S3 cutover
 - [x] Step 6: Pending photos with approve and reject
 - [x] Step 7: Member submissions
-- [ ] Step 8: Schedule visibility
+- [x] Step 8: Schedule visibility
 
 ## How every step is done
 

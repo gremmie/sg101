@@ -303,8 +303,9 @@ counted it. Withdrawing it made the count go away.
 
 ## Step 8: Schedule visibility
 
-Not yet deployed. One migration, 0008, which registers the
-`QueuedPhoto` proxy and runs no SQL on `Photo`.
+Commit `d367fd4c`, **deployed 2027-01-01**. It was the last step of the plan. One
+migration, 0008, which registers the `QueuedPhoto` proxy and runs no SQL on
+`Photo`.
 
 **What changed.** The pending list in the admin opens with the date of the next
 shuffle and each waiting photo's run date. A new read-only list, "Queued photos",
@@ -328,3 +329,7 @@ rolled back. In a browser, `/potd/` showed the debut wording for that day's phot
 and "#137 of 575" for the day before's. No sideways scroll at 320 or 400 px. 26
 deliberate defects, all caught, one (the Queue's sort links) only after its test
 was corrected.
+
+**Checked in production, 2027-01-01.** `/potd/` shows the debut wording for the
+day's photo, with the next shuffle around March 2028. The two admin pages were
+not checked for this record.
