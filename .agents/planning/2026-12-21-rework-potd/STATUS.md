@@ -110,10 +110,8 @@ admin in a browser took 0.25 s and was stored upright at 1200 x 1600 with a
 36 caught, and the survivor (POTD passing no `quality`) is now caught by a test
 added for it.
 
-**Memory, to settle before members can upload (Step 7).** A rotated 50 MP JPEG,
-the largest allowed, took 0.26 s and a process peak of about 400 MB on the Mac,
-because it is turned upright at full size before it is shrunk. Shrinking first
-would let Pillow decode it at a reduced size.
+**Memory.** A rotated 50 MP JPEG took a process peak of about 400 MB here.
+Step 7 has what was done about it.
 
 ## Step 4: Our own S3 storage class
 
@@ -191,7 +189,7 @@ photo added since the switch are only in the bucket.
 
 **Before `media/potd` is removed from leopard:** 13 forum posts from 2011-2013
 show images straight from `/media/potd/` (counted in the dev database). They need
-a redirect to the bucket in Apache, or they break.
+a redirect to the bucket in Apache, or they break. Issue #72 tracks both.
 
 **Measured, 2026-12-30.** The dev database names 1,150 files. The real client,
 against a local HTTP server, sent a 3 MB file from disk whole, with its type and
@@ -255,3 +253,46 @@ the first of each against the real bucket. `email.log` has both emails as
 the approved photo's image loads from the bucket, and that the admin gave its
 date as 2027-01-01. Not checked: that the rejected photo's files are gone from
 the bucket.
+
+## Step 7: Member submissions
+
+Not yet deployed. No migration: deploy with `make prod-up`.
+
+**What changed.** `/potd/submit/` takes a photo from a member and lists the ones
+they have waiting, each with a Withdraw button. The photo page links to it in
+place of the `mailto:`. The admins are emailed about each submission, and the
+admin dashboard counts them. Deactivating a spammer deletes their waiting photos.
+
+**Where it departs from the design** (Brian agreed, 2026-12-31):
+
+- **Only a JPEG may be up to 50 MP; a PNG or WebP may be 25.** Pillow can decode
+  a JPEG at a reduced size, and `prepare_image()` now asks it to, which forum
+  photos get too. It can't for the others.
+- Withdrawing a photo that isn't there, or isn't theirs, says it is no longer
+  waiting, where the design had a 404. A second click would have shown that.
+- Images in a description must come from the allowed hosts over https, as in news
+  and downloads.
+- The link also shows when there is no photo of the day.
+- The limit of 3 is checked in the view and not the form, so a fourth photo is
+  refused before it is processed.
+
+**Peak memory of one upload, rotated, measured 2026-12-31** (the process, which
+starts at about 20 MB):
+
+| Image | Before | After |
+|---|---|---|
+| JPEG, 50 MP | 405 MB | 119 MB |
+| JPEG, 12 MP | 116 MB | 116 MB |
+| PNG, 25 MP | 213 MB | 214 MB |
+| WebP, 50 MP | 797 MB | refused |
+| WebP, 25 MP | not measured | 407 MB |
+
+**Measured on the dev stack, 2026-12-31.** In a browser, a 12 MP sideways photo
+took 0.3 s to submit. The limit, withdrawing, the dashboard count and an approval
+all worked, and the real worker sent the admins' and the member's emails. No
+sideways scroll at 320 or 400 px. 34 deliberate defects, all caught, two (the PNG
+and WebP limits) only after a test was added.
+
+**Found on the way:** `test_year_range` failed from 6 pm to midnight on New
+Year's Eve, because it expected the UTC year. The page was right. The test now
+pins that moment.

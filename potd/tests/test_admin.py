@@ -200,10 +200,14 @@ class PotdImageAdminTests(TestCase):
         for limit, value, message in (
                 ('MAX_BYTES', len(data) - 1, 'larger than 20 MB'),
                 ('MAX_PIXELS', 800 * 600 - 1, '800 x 600 pixels')):
+            def limited_to(n):
+                return mock.patch('potd.forms.' + limit,
+                                  {'JPEG': n} if limit == 'MAX_PIXELS' else n)
+
             with self.subTest(limit=limit):
-                with mock.patch('potd.forms.' + limit, value):
+                with limited_to(value):
                     self.assertRefused(self.add(data), 'photo', message)
-                with mock.patch('potd.forms.' + limit, value + 1):
+                with limited_to(value + 1):
                     self.assertEqual(self.add(data).status_code, 302)
 
     def test_a_new_photo_needs_the_rights_confirmed(self):

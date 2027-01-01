@@ -1,0 +1,79 @@
+{% extends 'v3/base.html' %}
+{% load core_tags %}
+{% load static %}
+{% block title %}Submit a Photo Of The Day{% endblock %}
+{% block content %}
+<h2>Submit a Photo Of The Day</h2>
+{% include 'core/message_list.html' %}
+{% if form %}
+<p>
+Send us a photo and we may feature it as a <a href="{% url 'potd-view' %}">photo of the day</a>.
+The staff look at every photo first, and may edit the title and description. We'll email you
+either way. Your IP address will be recorded.
+</p>
+<form action="{% url 'potd-submit' %}" method="post" enctype="multipart/form-data"
+   onsubmit="submit_button.disabled = true; submit_button.value = 'Please wait...'; return true;">{% csrf_token %}
+   {{ form.non_field_errors }}
+   {% if form.errors %}
+   <div class="alert callout">Your photo wasn't sent. Please fix the problem below, and choose the photo again.</div>
+   {% endif %}
+   {{ form.photo.errors }}
+   <div class="row">
+      <div class="columns">
+         <label for="{{ form.photo.id_for_label }}">{{ form.photo.label }}
+            {{ form.photo }}
+         </label>
+         <p class="help-text">{{ form.photo.help_text }}</p>
+      </div>
+   </div>
+   {{ form.caption.errors }}
+   <div class="row">
+      <div class="columns">
+         <label for="{{ form.caption.id_for_label }}">{{ form.caption.label }}
+            {{ form.caption }}
+         </label>
+      </div>
+   </div>
+   {% post_box form.description %}
+   {{ form.rights_confirmed.errors }}
+   <div class="row">
+      <div class="columns">
+         <label for="{{ form.rights_confirmed.id_for_label }}">
+            {{ form.rights_confirmed }} {{ form.rights_confirmed.label }}
+         </label>
+      </div>
+   </div>
+   <input type="submit" name="submit_button" value="Submit Photo" class="primary button" />
+</form>
+{% include 'core/v3/post_box_modals.html' %}
+{% else %}
+<p>
+You have {{ pending|length }} photos waiting for the staff to look at, and {{ max_pending }} is the limit.
+You can send another once they have decided on one, or if you withdraw one.
+</p>
+{% endif %}
+
+{% if pending %}
+<h3>Your waiting photos</h3>
+{% for photo in pending %}
+<div class="media-object">
+   <div class="media-object-section">
+      <a href="{{ photo.photo.url }}" title="View full size"><img src="{{ photo.thumb.url }}" alt="" /></a>
+   </div>
+   <div class="media-object-section member-content">
+      <p><strong>{{ photo.caption }}</strong><br />
+      <span class="quiet">Sent on {{ photo.date_added|date:"d F Y" }}</span></p>
+      <form action="{% url 'potd-withdraw' photo.pk %}" method="post">{% csrf_token %}
+         <input type="submit" value="Withdraw" class="small secondary button"
+            aria-label="Withdraw {{ photo.caption }}" />
+      </form>
+   </div>
+</div>
+{% endfor %}
+{% endif %}
+{% endblock %}
+{% block custom_js %}
+   {% if form %}
+   <script type="module" src="{% static "js/v3/post_box/post_box.js" %}"></script>
+   {% endif %}
+{% endblock %}

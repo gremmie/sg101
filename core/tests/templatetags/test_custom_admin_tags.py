@@ -7,6 +7,7 @@ import re
 from django.contrib.auth.models import User
 from django.template import Context, Template
 from django.test import TestCase
+from django.urls import reverse
 from unittest.mock import patch
 
 
@@ -22,6 +23,15 @@ class AdminDashboardTestCase(TestCase):
     def test_empty_database(self):
         rendered = self.TEMPLATE.render(Context({'user': self.user}))
         self.assertEqual(rendered.strip(), '')
+
+    @patch('core.templatetags.custom_admin_tags.PendingPhoto.objects.count')
+    def test_a_photo_of_the_day_is_enough_to_show_it(self, mock_count):
+        mock_count.return_value = 9
+
+        rendered = self.TEMPLATE.render(Context({'user': self.user}))
+
+        self.assertInHTML('<li><a href="%s">POTD</a>: 9</li>' % reverse(
+            'admin:potd_pendingphoto_changelist'), rendered)
 
     @patch('core.templatetags.custom_admin_tags.BandEntry.objects.new_entry_count')
     @patch('core.templatetags.custom_admin_tags.PmFlag.objects.count')

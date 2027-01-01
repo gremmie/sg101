@@ -49,8 +49,8 @@
    <div class="columns">
       <div class="text-center quiet">
          <p>
-         If you would like us to feature your photo, send it along with your username, a title, and 
-         short description to <a href="mailto:admin@surfguitar101.com">admin@surfguitar101.com</a>.
+         Would you like us to feature your photo?
+         <a href="{% url 'potd-submit' %}">Submit a photo</a>
          </p>
       </div>
    </div>
@@ -79,6 +79,7 @@ with the site staff, you can <a href="{% url 'contact-form' %}">contact us direc
 {% endif %}
 {% else %}
 <p>We're sorry, there doesn't seem to be a photo of the day right now.</p>
+<p><a href="{% url 'potd-submit' %}">Submit a photo</a></p>
 {% endif %}
 {% endblock %}
 {% block custom_js %}

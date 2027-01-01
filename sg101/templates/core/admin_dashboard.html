@@ -1,5 +1,5 @@
 {% if user.is_staff %}
-{% if flagged_posts or flagged_comments or flagged_profiles or event_requests or new_stories or new_downloads or new_links or broken_links or flagged_msgs or new_bands %}
+{% if flagged_posts or flagged_comments or flagged_profiles or event_requests or new_stories or new_downloads or new_links or broken_links or flagged_msgs or new_bands or new_potd %}
 <div id="dashboard">
 <ul id="dashboard-list">
 {% if flagged_posts %}
@@ -31,6 +31,9 @@
 {% endif %}
 {% if new_bands %}
 <li><a href="/admin/bandmap/bandentry/?is_approved__exact=0">Band Map</a>: {{ new_bands }}</li>
+{% endif %}
+{% if new_potd %}
+<li><a href="/admin/potd/pendingphoto/">POTD</a>: {{ new_potd }}</li>
 {% endif %}
 </ul>
 </div>

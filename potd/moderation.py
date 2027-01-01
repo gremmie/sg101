@@ -15,12 +15,44 @@ from django.template.loader import render_to_string
 from django.urls import reverse
 
 from core.email_categories import EmailCategory
-from core.functions import send_mail
+from core.functions import email_admins, send_mail
 from potd import rotation
 from potd.models import PendingPhoto, Photo
 
 
 logger = logging.getLogger(__name__)
+
+# How many photos a member may have waiting at once.
+MAX_PENDING = 3
+
+
+def submit(pending, ip_address):
+    """
+    Saves a photo that a member has sent in, which SubmitForm has made, and tells
+    the admins.
+
+    """
+    pending.ip_address = ip_address
+    with transaction.atomic():
+        pending.save()
+        _on_commit(send_submitted, pending)
+
+
+def withdraw(user, pk):
+    """
+    Deletes a pending photo for the member who sent it. Raises
+    PendingPhoto.DoesNotExist if it isn't theirs, or has already been handled.
+
+    """
+    with transaction.atomic():
+        _discard(PendingPhoto.objects.select_for_update().get(pk=pk, user=user))
+
+
+def delete_pending_for(user):
+    """Deletes a member's pending photos without telling them."""
+    with transaction.atomic():
+        for pending in PendingPhoto.objects.select_for_update().filter(user=user):
+            _discard(pending)
 
 
 def approve(pending):
@@ -54,6 +86,16 @@ def reject(pending, reason=''):
         pending = _lock(pending)
         _discard(pending)
         _on_commit(send_rejection, pending, reason.strip())
+
+
+def send_submitted(pending):
+    email_admins('New photo of the day submission', """Hello,
+
+%s has sent in a photo of the day for your approval: "%s"
+
+%s
+""" % (pending.user.username, pending.caption,
+       _full_url('admin:potd_pendingphoto_change', pending.pk)))
 
 
 def send_approval(photo, run_date):
@@ -119,6 +161,11 @@ def _on_commit(send, *args):
     transaction.on_commit(lambda: send(*args), robust=True)
 
 
+def _full_url(view, *args):
+    return '%s://%s%s' % (settings.SITE_SCHEME, Site.objects.get_current().domain,
+                          reverse(view, args=args))
+
+
 def _send(photo, subject, template, context):
     """Emails the member who sent the photo. The subject is logged, so it can't
     include the title."""
@@ -130,8 +177,7 @@ def _send(photo, subject, template, context):
         'username': photo.user.username,
         'title': photo.caption,
         'site_name': site.name,
-        'potd_link': '%s://%s%s' % (settings.SITE_SCHEME, site.domain,
-                                    reverse('potd-view')),
+        'potd_link': _full_url('potd-view'),
         **context})
     send_mail('%s: %s' % (site.name, subject), body,
               settings.DEFAULT_FROM_EMAIL, [photo.user.email],

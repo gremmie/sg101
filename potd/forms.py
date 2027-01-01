@@ -4,19 +4,23 @@ from django.contrib.admin.widgets import AdminFileWidget
 from django.core.files.base import ContentFile
 from django.core.files.uploadedfile import UploadedFile
 
+from core.html import ImageCheckError, image_check
 from core.images.process import ImageRejected, prepare_image
 from core.images.upload import make_key
+from core.markup import site_markup
 from potd.models import PendingPhoto, Photo
 from user_photos.forms import UploadImageField
 
 
 MAX_BYTES = 20 * 1024 * 1024
-MAX_PIXELS = 50_000_000
+# A JPEG can be decoded at a reduced size. The others can't, and a WebP takes
+# about 16 bytes of memory for each pixel.
+MAX_PIXELS = {'JPEG': 50_000_000, 'PNG': 25_000_000, 'WEBP': 25_000_000}
 MIN_LONG_SIDE = 640
 MAX_SIZE = (1600, 1600)
 # 120 wide and as tall as that makes it.
 THUMB_SIZE = (120, 100_000)
-FORMATS = {'JPEG', 'PNG', 'WEBP'}
+FORMATS = set(MAX_PIXELS)
 JPEG_QUALITY = 88
 
 
@@ -32,17 +36,13 @@ class PotdImageField(UploadImageField):
         return super().to_python(data)
 
 
-class PhotoAdminForm(forms.ModelForm):
-    """Adds or edits a Photo, resizing and thumbnailing a new image."""
-    photo = PotdImageField(
-        widget=AdminFileWidget,
-        help_text='A %s, at least %d pixels on its longer side. It is resized '
-                  'for you.' % (PotdImageField.accepted, MIN_LONG_SIDE))
+IMAGE_HELP = ('A %s, at least %d pixels on its longer side. It is resized for '
+              'you.' % (PotdImageField.accepted, MIN_LONG_SIDE))
 
-    class Meta:
-        model = Photo
-        fields = ['photo', 'caption', 'description', 'rights_confirmed', 'user',
-                  'potd_count']
+
+class ProcessedPhotoForm(forms.ModelForm):
+    """Resizes and thumbnails a new image."""
+    photo = PotdImageField(help_text=IMAGE_HELP)
 
     thumb_file = None
 
@@ -68,6 +68,44 @@ class PhotoAdminForm(forms.ModelForm):
         self.thumb_file = ContentFile(prepared.thumb, name)
         return ContentFile(prepared.image, name)
 
+    def save(self, commit=True):
+        if self.thumb_file:
+            self.instance.thumb = self.thumb_file
+        return super().save(commit)
+
+
+class SubmitForm(ProcessedPhotoForm):
+    """A member sends in a photo."""
+    rights_confirmed = forms.BooleanField(
+        label='I took this photo, or I have permission to share it.')
+
+    class Meta:
+        model = PendingPhoto
+        fields = ['photo', 'caption', 'description', 'rights_confirmed']
+        labels = {'description': 'Description (optional)'}
+
+    def __init__(self, *args, user, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.instance.user = user
+
+    def clean_description(self):
+        description = self.cleaned_data['description']
+        try:
+            image_check(site_markup(description))
+        except ImageCheckError as e:
+            raise forms.ValidationError(str(e)) from e
+        return description
+
+
+class PhotoAdminForm(ProcessedPhotoForm):
+    """Adds or edits a Photo."""
+    photo = PotdImageField(widget=AdminFileWidget, help_text=IMAGE_HELP)
+
+    class Meta:
+        model = Photo
+        fields = ['photo', 'caption', 'description', 'rights_confirmed', 'user',
+                  'potd_count']
+
     def clean(self):
         cleaned_data = super().clean()
         # Not asked of an edit that leaves the image alone: nobody may know who
@@ -76,11 +114,6 @@ class PhotoAdminForm(forms.ModelForm):
             self.add_error('rights_confirmed',
                            'Please confirm this for a new image.')
         return cleaned_data
-
-    def save(self, commit=True):
-        if self.thumb_file:
-            self.instance.thumb = self.thumb_file
-        return super().save(commit)
 
 
 class PendingPhotoAdminForm(PhotoAdminForm):

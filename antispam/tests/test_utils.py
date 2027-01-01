@@ -17,6 +17,8 @@ from antispam.models import SpamPhrase
 from antispam.utils import contains_spam, deactivate_spammer, spam_check
 from comments.models import Comment
 from polls.models import Poll
+from potd.models import PendingPhoto
+from potd.tests.factories import make_pending
 from elsewhere.models import WebsiteProfile
 from bio.models import STA_ACTIVE, STA_SPAMMER, STA_STRANGER, STA_SUSPENDED
 
@@ -89,6 +91,8 @@ class AntispamUtilsCase(TestCase):
         website = WebsiteProfile(user=user, name='spam', url='spam')
         website.save()
 
+        make_pending(user=user)
+
         deactivate_spammer(user)
 
         profile = user.profile
@@ -109,6 +113,7 @@ class AntispamUtilsCase(TestCase):
 
         self.assertEqual(Comment.objects.filter(user=user).count(), 0)
         self.assertEqual(WebsiteProfile.objects.filter(user=user).count(), 0)
+        self.assertFalse(PendingPhoto.objects.exists())
 
 
 class AntispamSpamCheckTestCase(TestCase):

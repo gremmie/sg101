@@ -6,6 +6,7 @@ from unittest import mock
 from PIL import Image, ImageCms
 
 from core.images.process import ImageRejected, prepare_image
+from core.images.utils import orient_image
 from core.tests.images.imagemakers import (_gradient, gif_bytes, jpeg_bytes,
                                            opened, oriented_jpeg_bytes,
                                            png_bytes)
@@ -89,13 +90,37 @@ class PrepareImageTests(unittest.TestCase):
 
     def test_too_many_pixels_are_refused_before_decoding(self):
         data = jpeg_bytes((400, 300))
-        self.prepare(data, max_pixels=400 * 300)
+        self.prepare(data, max_pixels={'JPEG': 400 * 300})
 
         with mock.patch('PIL.ImageFile.ImageFile.load') as load:
             with self.assertRaisesRegex(ImageRejected, '400 x 300'):
-                self.prepare(data, max_pixels=400 * 300 - 1)
+                self.prepare(data, max_pixels={'JPEG': 400 * 300 - 1})
 
         load.assert_not_called()
+
+    def test_the_pixel_limit_is_the_formats_own(self):
+        limits = {'JPEG': 400 * 300, 'PNG': 400 * 300 - 1}
+
+        self.prepare(jpeg_bytes(), max_pixels=limits)
+        with self.assertRaisesRegex(ImageRejected, 'limit for a PNG'):
+            self.prepare(png_bytes(), max_pixels=limits)
+
+    def test_a_large_jpeg_is_never_decoded_at_full_size(self):
+        decoded = []
+
+        def orient(image):
+            image.load()
+            decoded.append(image.size)
+            return orient_image(image)
+
+        with mock.patch('core.images.process.orient_image', orient):
+            for size in ((1600, 1200), (780, 585)):
+                data = oriented_jpeg_bytes(size=size)
+                result = self.prepare(data, max_size=(300, 400))
+                self.assertEqual(max(opened(result.image).size), 400)
+
+        # Half size would leave the second one's 585 short of the 400 it needs.
+        self.assertEqual(decoded, [(800, 600), (780, 585)])
 
     def test_a_format_not_asked_for_is_refused(self):
         with self.assertRaisesRegex(ImageRejected, 'GIF'):

@@ -11,6 +11,7 @@ from core.functions import email_admins
 from bio.models import STA_SUSPENDED, STA_SPAMMER
 from comments.models import Comment
 from forums.tools import delete_user_posts
+from potd.moderation import delete_pending_for
 from user_photos.storage import delete_photos
 
 
@@ -98,6 +99,9 @@ def deactivate_spammer(user):
     if len(photos):
         delete_photos(photos)
         photos.delete()
+
+    # delete any photos of the day that are waiting for approval
+    delete_pending_for(user)
 
     logging.info("User deactivated for spam: %s", user.username)
 

@@ -10,6 +10,7 @@ from downloads.models import PendingDownload
 from forums.models import FlaggedPost
 from gcalendar.models import Event
 from news.models import PendingStory
+from potd.models import PendingPhoto
 from weblinks.models import PendingLink, FlaggedLink
 from messages.models import Flag as PmFlag
 from bandmap.models import BandEntry
@@ -37,6 +38,7 @@ def admin_dashboard(user):
     broken_links = FlaggedLink.objects.count()
     flagged_msgs = PmFlag.objects.count()
     new_bands = BandEntry.objects.new_entry_count()
+    new_potd = PendingPhoto.objects.count()
 
     return {
         'user': user,
@@ -50,4 +52,5 @@ def admin_dashboard(user):
         'broken_links': broken_links,
         'flagged_msgs': flagged_msgs,
         'new_bands': new_bands,
+        'new_potd': new_potd,
         }

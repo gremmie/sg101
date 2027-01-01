@@ -43,7 +43,8 @@ def prepare_image(fp, *, max_size=None, thumb_size=None, min_long_side=None,
         thumb_size - If not None, the (width, height) to fit a thumbnail within.
         min_long_side - If not None, reject an image whose longer side is
                         shorter than this.
-        max_pixels - If not None, reject an image with more pixels than this.
+        max_pixels - If not None, a dict of the most pixels to accept in each
+                     format, by Pillow format name.
         formats - If not None, the Pillow format names to accept.
         quality - If not None, always re-encode the image, at this quality. That
                   drops its metadata, which can include where a photo was
@@ -65,10 +66,11 @@ def prepare_image(fp, *, max_size=None, thumb_size=None, min_long_side=None,
     if formats is not None and image_format not in formats:
         raise ImageRejected("%s images aren't accepted." % image_format)
     width, height = image.size
-    if max_pixels is not None and width * height > max_pixels:
+    limit = (max_pixels or {}).get(image_format)
+    if limit is not None and width * height > limit:
         raise ImageRejected(
-            'That image is %d x %d pixels. The limit is %d megapixels.' % (
-                width, height, max_pixels // 1_000_000))
+            'That image is %d x %d pixels. The limit for a %s is %d '
+            'megapixels.' % (width, height, image_format, limit // 1_000_000))
     if min_long_side is not None and max(width, height) < min_long_side:
         raise ImageRejected(
             'That image is %d x %d pixels. Its longer side must be at least '
@@ -84,6 +86,12 @@ def prepare_image(fp, *, max_size=None, thumb_size=None, min_long_side=None,
         img.save(out, format=image_format, **options)
         return out.getvalue()
 
+    if max_size is not None:
+        # A JPEG can be decoded at a half, a quarter or an eighth of its size.
+        # This asks for the smallest that is no smaller than we need, so that a
+        # large photo is never in memory whole. It does nothing for the others.
+        # The image may be on its side, so the longer limit goes for both.
+        image.draft(None, (max(max_size), max(max_size)))
     changed, image = orient_image(image)
     if max_size is not None and exceeds(image.size, max_size):
         image.thumbnail(max_size, Image.Resampling.LANCZOS)

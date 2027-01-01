@@ -12,7 +12,7 @@ there.
 - [x] Step 4: Our own S3 storage class
 - [x] Step 5: S3 cutover
 - [x] Step 6: Pending photos with approve and reject
-- [ ] Step 7: Member submissions
+- [x] Step 7: Member submissions
 - [ ] Step 8: Schedule visibility
 
 ## How every step is done
