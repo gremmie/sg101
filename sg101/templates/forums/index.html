@@ -52,15 +52,15 @@
 <form action="{% url 'forums-catchup_all' %}" method="post">{% csrf_token %}
    <input type="submit" value="Mark All Forums Read" class="button" />
 </form>
-{% user_stats %}
 <div class="forum-info callout">
-{% cache 300 forum-stats-block %}
-   {% forum_stats %}
-{% endcache %}
+{% whos_online %}
 {% cache 900 max-users-block %}
    {% max_users %}
 {% endcache %}
-{% whos_online %}
+{% cache 300 forum-stats-block %}
+   {% forum_stats %}
+{% endcache %}
+{% user_stats %}
 <hr>
 <p>{% current_forum_time user %}</p>
 </div>

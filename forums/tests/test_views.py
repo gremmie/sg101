@@ -232,7 +232,14 @@ class V3PagesTestCase(TestCase):
                      'forums/forum_stats_tag.html'):
             self.assertTemplateUsed(response, name)
         self.assertContains(response, 'around the world:')
-        self.assertContains(response, 'online:')
+        self.assertContains(response, 'online.')
+        # One box holds them all, with who is online first.
+        self.assertContains(response, 'forum-info callout', count=1)
+        html = response.content.decode()
+        positions = [html.index(text) for text in (
+            'forum-info callout', 'online.', 'around the world:',
+            'The current time is')]
+        self.assertEqual(positions, sorted(positions))
 
     def test_forum_pagination_comes_from_the_v3_fragment(self):
         for n in range(TOPICS_PER_PAGE):

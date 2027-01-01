@@ -1,22 +1,20 @@
 {% load bio_tags %}
 {% load cache %}
 {% load humanize %}
-<div class="forum-info callout">
+{% if new_users %}
+   <div class="forum-info-line">
+      Newest members:
+      <ul class="inline-no-bullet-list">
+         {% for user in new_users %}
+            <li>{% profile_link user %}</li>
+         {% endfor %}
+      </ul>
+   </div>
+{% endif %}
 {% if num_users %}
    <p>
       Our site has <strong>{{ num_users|intcomma }}</strong> members from
       around the world:
    </p>
-{% endif %} 
-{% cache 360 member_flags_tag %}{% member_flags %}{% endcache %}
-{% if new_users %}
-   <p>
-      Please welcome our newest members:
-   </p>
-   <ul class="inline-no-bullet-list">
-      {% for user in new_users %}
-         <li>{% profile_link user %}</li>
-      {% endfor %}
-   </ul>
 {% endif %}
-</div>
+{% cache 360 member_flags_tag %}{% member_flags %}{% endcache %}

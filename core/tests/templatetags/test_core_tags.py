@@ -73,7 +73,7 @@ class WhosOnlineTestCase(TestCase):
         mock_visitors.return_value = ['127.0.0.1']
         rendered = re.sub(r'\s+', ' ', self.TEMPLATE.render(Context({})))
         self.assertIn(
-            'There are 3 users online: 2 registered users and 1 guest.',
+            '<strong>3</strong> users online. 1 guest, 2 registered: <ul',
             rendered)
         self.assertIn(
             '<a href="/profile/view/eddie/" title="View profile for eddie">'
@@ -82,6 +82,17 @@ class WhosOnlineTestCase(TestCase):
         self.assertIn(
             '<a href="/profile/view/pj/" title="View profile for pj">pj</a>',
             rendered)
+
+    @patch('core.templatetags.core_tags.get_users_online')
+    @patch('core.templatetags.core_tags.get_visitors_online')
+    def test_no_list_when_only_guests(self, mock_visitors, mock_users):
+        mock_users.return_value = []
+        mock_visitors.return_value = ['127.0.0.1']
+        rendered = re.sub(r'\s+', ' ', self.TEMPLATE.render(Context({})))
+        self.assertIn(
+            '<strong>1</strong> user online. 1 guest, 0 registered.',
+            rendered)
+        self.assertNotIn('<ul', rendered)
 
 
 class OpenGraphMetaTagsTestCase(TestCase):

@@ -1,16 +1,12 @@
 {% load bio_tags %}
-<p>
-   There {{ total|pluralize:"is,are"}} {{ total }} user{{ total|pluralize }}
-   online: {{ num_users }} registered user{{ num_users|pluralize }} and
-   {{ num_guests }} guest{{ num_guests|pluralize }}.
-</p>
-{% if num_users %}
-   <p>
-      Registered users:
-   </p>
+<div class="forum-info-line">
+   <strong>{{ total }}</strong> user{{ total|pluralize }} online.
+   {{ num_guests }} guest{{ num_guests|pluralize }},
+   {{ num_users }} registered{% if num_users %}:
    <ul class="inline-no-bullet-list">
       {% for user in users %}
          <li>{% profile_link user %}</li>
       {% endfor %}
    </ul>
-{% endif %}
+   {% else %}.{% endif %}
+</div>
