@@ -1,9 +1,9 @@
+import datetime
 import inspect
 import logging
 import unittest
 
 from django.http.request import HttpRequest
-from django.utils import timezone
 from unittest.mock import call, patch, mock_open, Mock
 
 from core.email_categories import EmailCategory
@@ -192,10 +192,11 @@ class GetFullNameTestCase(unittest.TestCase):
 
 class CopyrightStrTestCase(unittest.TestCase):
     def test_year_range(self):
-        result = copyright_str()
-        now = timezone.now()
-        expected = 'Copyright (C) 2010 - {}, SurfGuitar101.com'.format(now.year)
-        self.assertEqual(result, expected)
+        # New Year's Eve in TIME_ZONE, and already the next year in UTC.
+        now = datetime.datetime(2027, 1, 1, 0, 30, tzinfo=datetime.timezone.utc)
+        with patch('django.utils.timezone.now', return_value=now):
+            self.assertEqual(copyright_str(),
+                             'Copyright (C) 2010 - 2026, SurfGuitar101.com')
 
 
 class GetIpTestCase(unittest.TestCase):
