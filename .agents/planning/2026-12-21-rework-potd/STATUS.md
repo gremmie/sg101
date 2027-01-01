@@ -256,7 +256,7 @@ the bucket.
 
 ## Step 7: Member submissions
 
-Not yet deployed. No migration: deploy with `make prod-up`.
+Commit `19658cfb`, **deployed 2027-01-01**. No migration.
 
 **What changed.** `/potd/submit/` takes a photo from a member and lists the ones
 they have waiting, each with a Withdraw button. The photo page links to it in
@@ -296,3 +296,7 @@ and WebP limits) only after a test was added.
 **Found on the way:** `test_year_range` failed from 6 pm to midnight on New
 Year's Eve, because it expected the UTC year. The page was right. The test now
 pins that moment.
+
+**Checked in production, 2027-01-01.** Brian submitted a photo: its thumbnail
+loaded from the bucket, the admin email's link opened it, and the dashboard
+counted it. Withdrawing it made the count go away.
