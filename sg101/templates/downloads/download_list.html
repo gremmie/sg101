@@ -15,9 +15,11 @@
    <li{% if s == "date" %} class="active"{% endif %}>
       <a href="{% url 'downloads-category' slug=category.slug sort="date" %}">Date</a>
    </li>
+   {% if category.allow_ratings %}
    <li{% if s == "rating" %} class="active"{% endif %}>
       <a href="{% url 'downloads-category' slug=category.slug sort="rating" %}">Rating</a>
    </li>
+   {% endif %}
    <li{% if s == "hits" %} class="active"{% endif %}>
       <a href="{% url 'downloads-category' slug=category.slug sort="hits" %}">Hits</a>
    </li>

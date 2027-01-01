@@ -60,6 +60,8 @@ def category(request, slug, sort='title'):
 
     if sort not in DOWNLOAD_FIELD_MAP:
         sort = 'title'
+    if sort == 'rating' and not cat.allow_ratings:
+        sort = 'title'
     order_by = DOWNLOAD_FIELD_MAP[sort]
 
     downloads = Download.public_objects.filter(category=cat.pk).order_by(
@@ -124,7 +126,8 @@ def popular(request):
 def rating(request):
     """Display downloads by rating with pagination."""
 
-    downloads = Download.public_objects.order_by('-average_score')
+    downloads = Download.public_objects.filter(
+            category__allow_ratings=True).order_by('-average_score')
     paginator = create_paginator(downloads)
     page = get_page(request.GET)
     try:
@@ -197,6 +200,9 @@ def rate_download(request):
         rating = min(5, max(1, rating))
 
         download = get_object_or_404(Download.public_objects, pk=id)
+        if not download.category.allow_ratings:
+            return HttpResponseForbidden(
+                    'Ratings are turned off for this category.')
 
         # prevent multiple votes from the same user
         vote_record, created = VoteRecord.objects.get_or_create(

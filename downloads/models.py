@@ -18,6 +18,9 @@ class Category(models.Model):
     slug = models.SlugField(max_length=64)
     description = models.TextField(blank=True)
     count = models.IntegerField(default=0, blank=True)
+    allow_ratings = models.BooleanField(default=True,
+            help_text='Uncheck to hide ratings and refuse votes in this '
+                      'category. Existing ratings are kept.')
 
     class Meta:
         verbose_name_plural = 'Categories'

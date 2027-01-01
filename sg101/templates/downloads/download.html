@@ -12,11 +12,13 @@
    <li>Size: {{ download.size }}</li>
    <li>Category: {{ download.category.title }}</li>
    <li>Downloads: {{ download.hits }}</li>
+   {% if download.category.allow_ratings %}
    <li>Rating:
       <div class="rating" id="rating-{{ download.id }}" style="display: inline-block">
          {{ download.average_score|floatformat }}
       </div>
    </li>
+   {% endif %}
    <li>
       <a href="{{ download.get_absolute_url }}"><i class="fi-comments size-16"></i>
          Comments: {{ comment_count }}</a>

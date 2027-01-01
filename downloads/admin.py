@@ -30,7 +30,8 @@ def rename_download(dl):
 
 
 class CategoryAdmin(admin.ModelAdmin):
-    list_display = ('title', 'slug', 'description', 'count')
+    list_display = ('title', 'slug', 'description', 'count', 'allow_ratings')
+    list_editable = ('allow_ratings', )
     prepopulated_fields = {'slug': ('title', )}
     readonly_fields = ('count', )
 
