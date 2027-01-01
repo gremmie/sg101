@@ -1085,6 +1085,35 @@ iframe[src*="vimeo"] {
    }
 }
 
+// The two boxes under the forums index, the members and the statistics. They
+// are background information, so they are smaller and paler than the site's
+// other gray callouts. They are lightened with a pale background, not opacity,
+// which would fade the member links too.
+.callout.forum-info {
+   padding: 0.625rem 0.75rem;
+   border-color: rgba($black, 0.12);
+   background-color: #f7f7f7;
+   font-size: $small-font-size;
+
+   p {
+      margin-bottom: 0.375rem;
+      font-size: inherit;
+   }
+
+   ul {
+      font-size: inherit;
+   }
+
+   hr {
+      margin: 0.5rem auto;
+   }
+
+   // The flags, which are 24px files.
+   img {
+      height: 16px;
+   }
+}
+
 // The forum's posting forms, the reply box under a thread and the new topic,
 // new post and edit post pages: a tighter box than Foundation's fieldset. The
 // writing area keeps its size. Other fieldsets keep Foundation's defaults.
