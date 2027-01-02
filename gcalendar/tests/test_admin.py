@@ -131,6 +131,17 @@ class GoogleSyncViewTestCase(TestCase):
         self.assertNotContains(response, 'Credentials file status')
         self.assertNotContains(response, 'Request new credentials')
 
+    def test_the_page_has_the_admin_sidebar(self):
+        """The sidebar holds the filter for finding another app's admin. Django
+        leaves it out, with no error, when a custom view doesn't pass the admin
+        site's own context.
+
+        """
+        response = self.client.get(self.url)
+
+        self.assertContains(response, 'id="nav-filter"')
+        self.assertContains(response, reverse('admin:bio_badge_changelist'))
+
     def test_the_authorization_routes_are_gone(self):
         """The sync route is asserted alongside them: dropping every custom URL
         would satisfy the two NoReverseMatch assertions perfectly.

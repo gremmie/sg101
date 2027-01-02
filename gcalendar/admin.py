@@ -83,6 +83,7 @@ class EventAdmin(admin.ModelAdmin):
                 events = Event.objects.none()
 
         return render(request, 'gcalendar/google_sync.html', {
+            **self.admin_site.each_context(request),
             'current_app': self.admin_site.name,
             'messages': msgs,
             'err_msg': err_msg,
