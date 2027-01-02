@@ -108,5 +108,16 @@
             "name": "Gold Star", 
             "description": "For exceptional and meritorious service to the site and community."
         }
+    },
+    {
+        "pk": 14,
+        "model": "bio.badge",
+        "fields": {
+            "numeric_id": 105,
+            "image": "badges/patreon.png",
+            "order": 13,
+            "name": "Patreon Pin",
+            "description": "For supporting the site on Patreon."
+        }
     }
 ]
